@@ -3392,3 +3392,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   border-radius:999px;
 }
 .modal-body::-webkit-scrollbar-thumb:hover { background:#a9aaa3; }
+
+/* Modal content owns vertical scrolling. Manager lists must not create a second scrollbar. */
+.modal-body .business-manager-list,
+.modal-body .category-manager-list,
+.modal-body .users-list,
+.modal-body .activity-feed {
+  max-height:none;
+  overflow:visible;
+  overscroll-behavior:auto;
+}
+.modal-body .business-manager-list,
+.modal-body .category-manager-list {
+  padding-right:0;
+}
+.modal-body .users-list { margin-bottom:17px; }
+.modal-body .activity-feed { padding-right:2px; }
