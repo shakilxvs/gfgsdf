@@ -468,7 +468,7 @@ function BusinessMark({business}) {
     return <span className="business-bullet">{String(business?.name||"?").slice(0,1).toUpperCase()}</span>;
   }
   return <span className="business-bullet business-bullet-logo">
-    <img src={faviconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailedUrl(faviconUrl)}/>
+    <img src={faviconUrl} alt="" loading="eager" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedUrl(faviconUrl)}/>
   </span>;
 }
 
