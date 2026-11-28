@@ -3374,11 +3374,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   overflow-x:hidden;
   overflow-y:auto;
   overscroll-behavior:contain;
-  scrollbar-gutter:stable;
+  scrollbar-gutter:stable both-edges;
   scrollbar-width:thin;
   scrollbar-color:#c9c9c3 transparent;
-  padding-right:6px;
-  margin-right:-6px;
+  padding-inline:0;
+  margin-right:0;
 }
 .modal-body::-webkit-scrollbar { width:7px; }
 .modal-body::-webkit-scrollbar-track {
