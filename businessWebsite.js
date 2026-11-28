@@ -27,7 +27,7 @@ export function businessFaviconUrl(value) {
   try {
     const url = new URL(String(value));
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`;
+    return `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(url.origin)}&sz=64`;
   } catch {
     return null;
   }
