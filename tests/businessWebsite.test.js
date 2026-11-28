@@ -26,10 +26,10 @@ test("rejects oversized URLs", () => {
   assert.throws(() => normalizeBusinessWebsiteUrl("a".repeat(2049)), /2,048/);
 });
 
-test("builds a domain-based favicon lookup URL", () => {
+test("builds a favicon lookup URL from the saved website origin", () => {
   assert.equal(
     businessFaviconUrl("https://www.example.com/products/item"),
-    "https://www.google.com/s2/favicons?domain=www.example.com&sz=64"
+    "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fwww.example.com&sz=64"
   );
   assert.equal(businessFaviconUrl("not a URL"), null);
 });
