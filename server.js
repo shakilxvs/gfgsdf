@@ -42,7 +42,7 @@ app.use(helmet({
     defaultSrc: ["'self'"], scriptSrc: ["'self'"],
     styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
     fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-    imgSrc: ["'self'", "data:", "https://www.google.com", "https://*.googleusercontent.com", "https://icons.duckduckgo.com"], connectSrc: ["'self'"],
+    imgSrc: ["'self'", "data:", "https://www.google.com", "https://*.googleusercontent.com", "https://*.gstatic.com", "https://icons.duckduckgo.com"], connectSrc: ["'self'"],
     objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: []
   }},
   crossOriginEmbedderPolicy: false
