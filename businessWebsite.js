@@ -21,14 +21,24 @@ export function normalizeBusinessWebsiteUrl(value) {
   return url.toString();
 }
 
-/** Use the website host to request its favicon without fetching the site server-side. */
-export function businessFaviconUrl(value) {
-  if (!value) return null;
+/** Return ordered favicon sources so a blocked provider can fall back automatically. */
+export function businessFaviconUrls(value) {
+  if (!value) return [];
   try {
-    const url = new URL(String(value));
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(url.origin)}&sz=64`;
+    const normalized = normalizeBusinessWebsiteUrl(value);
+    if (!normalized) return [];
+    const url = new URL(normalized);
+    return [
+      "https://www.google.com/s2/favicons?domain_url=" + encodeURIComponent(url.origin) + "&sz=64",
+      "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(url.hostname) + "&sz=64",
+      "https://icons.duckduckgo.com/ip3/" + url.hostname + ".ico"
+    ];
   } catch {
-    return null;
+    return [];
   }
+}
+
+/** Backwards-compatible primary favicon URL helper. */
+export function businessFaviconUrl(value) {
+  return businessFaviconUrls(value)[0] || null;
 }

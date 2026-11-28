@@ -14,7 +14,8 @@ import {
   Send, MessageCircle, UserRound, LockKeyhole, MailCheck, BellRing, Paperclip, Download
 } from "lucide-react";
 import { smartSortTasks } from "./taskOrdering.js";
-import { businessFaviconUrl } from "../businessWebsite.js";
+import { businessFaviconUrls } from "../businessWebsite.js";
+import { applyOverviewTaskFilters, filterOverviewTasks, getOverviewMetrics } from "./overviewDateFilter.js";
 import { moveBusinessInOrder } from "./businessOrdering.js";
 import { RichTextEditor, RichTextView, taskDescriptionPlainText } from "./TaskRichText.jsx";
 function taskDescriptionPreview(value) {
@@ -462,13 +463,16 @@ function CategoryManager({business,categories,onClose,onAdd,onEdit,onDelete}) {
 }
 
 function BusinessMark({business}) {
-  const faviconUrl=businessFaviconUrl(business?.website_url);
-  const [failedUrl,setFailedUrl]=useState("");
-  if(!faviconUrl||failedUrl===faviconUrl){
+  const faviconUrls=businessFaviconUrls(business?.website_url);
+  const [failedUrls,setFailedUrls]=useState([]);
+  useEffect(()=>setFailedUrls([]),[business?.id,business?.website_url]);
+  const faviconUrl=faviconUrls.find(url=>!failedUrls.includes(url));
+  if(!faviconUrl){
     return <span className="business-bullet">{String(business?.name||"?").slice(0,1).toUpperCase()}</span>;
   }
   return <span className="business-bullet business-bullet-logo">
-    <img src={faviconUrl} alt="" loading="eager" decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedUrl(faviconUrl)}/>
+    <img src={faviconUrl} alt="" loading="eager" decoding="async" referrerPolicy="no-referrer"
+      onError={()=>setFailedUrls(current=>current.includes(faviconUrl)?current:[...current,faviconUrl])}/>
   </span>;
 }
 
@@ -1415,43 +1419,28 @@ function App() {
     const done=related.filter(t=>t.status==="done").length;
     return {done,total:related.length,percent:related.length?Math.round(done/related.length*100):0};
   };
-  const overallProgress=tasks.length?Math.round(tasks.filter(t=>t.status==="done").length/tasks.length*100):0;
   const selectedBusiness=businesses.find(b=>b.id===active);
   const searchResults=useMemo(()=>{
     const q=search.trim().toLowerCase();
     if(!q)return [];
     return smartSortTasks(tasks.filter(t=>(t.title+" "+taskDescriptionPlainText(t.description)+" "+t.notes).toLowerCase().includes(q)),today);
   },[tasks,search,today]);
-  function rangeBounds() {
-    if(range==="today")return [today,today];
-    if(range==="7")return [today,addDays(today,7)];
-    if(range==="30")return [today,addDays(today,30)];
-    if(range==="month")return [today.slice(0,8)+"01",today.slice(0,7)+"-31"];
-    if(range==="custom")return [customFrom,customTo];
-    return ["",""];
-  }
-  const [from,to]=rangeBounds();
-  const overviewTasks=tasks.filter(t=>{
-    if(t.status==="done"||isOverdue(t,today))return true;
-    if(!from)return true;
-    const target=t.deadline||t.created_date;
-    return target>=from&&target<=to;
-  });
-  const overdueTasks=tasks.filter(t=>isOverdue(t,today)).sort((a,b)=>a.deadline.localeCompare(b.deadline));
-  const progressPercent=0;
-  const overviewTasksSorted=useMemo(()=>{
-    let result=[...overviewTasks];
-    if(overviewFilters.status==="open")result=result.filter(t=>t.status==="todo"&&!isOverdue(t,today));
-    if(overviewFilters.status==="in_progress")result=result.filter(t=>t.status==="in_progress"&&!isOverdue(t,today));
-    if(overviewFilters.status==="delayed")result=result.filter(t=>isOverdue(t,today));
-    if(overviewFilters.status==="completed")result=result.filter(t=>t.status==="done");
-    if(overviewFilters.status==="urgent")result=result.filter(t=>isOpen(t)&&(t.priority==="urgent"||isDueSoon(t,today)));
-    if(overviewFilters.priority!=="all")result=result.filter(t=>t.priority===overviewFilters.priority);
-    return smartSortTasks(result,today,overviewFilters.sort);
-  },[overviewTasks,overviewFilters,today]);
-  const urgentTasks=tasks.filter(t=>isDueSoon(t,today)|| (isOpen(t)&&t.priority==="urgent")).sort((a,b)=>(a.deadline||"9999").localeCompare(b.deadline||"9999"));
-  const completedTasks=overviewTasks.filter(t=>t.status==="done");
-  const openTasks=overviewTasks.filter(isOpen);
+  const overviewTasks=useMemo(
+    ()=>filterOverviewTasks(tasks,{range,today,customFrom,customTo}),
+    [tasks,range,today,customFrom,customTo]
+  );
+  const overviewFilteredTasks=useMemo(
+    ()=>applyOverviewTaskFilters(overviewTasks,overviewFilters,today),
+    [overviewTasks,overviewFilters,today]
+  );
+  const overviewTasksSorted=useMemo(
+    ()=>smartSortTasks(overviewFilteredTasks,today,overviewFilters.sort),
+    [overviewFilteredTasks,overviewFilters.sort,today]
+  );
+  const overviewMetrics=useMemo(
+    ()=>getOverviewMetrics(overviewFilteredTasks,today),
+    [overviewFilteredTasks,today]
+  );
   const recentTasks=[...tasks].sort((a,b)=>(b.updated_at||"").localeCompare(a.updated_at||"")).slice(0,7);
 
   const businessFiltered=useMemo(()=>{
@@ -1586,14 +1575,14 @@ function App() {
           </div>
           {range==="custom"&&<div className="custom-range"><label>From <input type="date" value={customFrom} onChange={e=>setCustomFrom(e.target.value)}/></label><label>To <input type="date" min={customFrom} value={customTo} onChange={e=>setCustomTo(e.target.value)}/></label></div>}
           <div className="metric-grid">
-            <Metric icon={<Layers3 size={17}/>} label="Open" value={openTasks.length} tone="sage"/>
-            <Metric icon={<CheckCheck size={17}/>} label="Done" value={completedTasks.length} tone="lavender"/>
-            <Metric icon={<AlarmClock size={17}/>} label="Urgent" value={urgentTasks.length} tone="amber"/>
-            <Metric icon={<CircleAlert size={17}/>} label="Delayed" value={overdueTasks.length} tone="coral"/>
+            <Metric icon={<Layers3 size={17}/>} label="Open" value={overviewMetrics.open} tone="sage"/>
+            <Metric icon={<CheckCheck size={17}/>} label="Done" value={overviewMetrics.completed} tone="lavender"/>
+            <Metric icon={<AlarmClock size={17}/>} label="Urgent" value={overviewMetrics.urgent} tone="amber"/>
+            <Metric icon={<CircleAlert size={17}/>} label="Delayed" value={overviewMetrics.delayed} tone="coral"/>
           </div>
           <div className="progress-panel">
-            <div className="progress-heading"><strong>Overall progress</strong><span>{overallProgress}% · {tasks.filter(t=>t.status==="done").length}/{tasks.length} done</span></div>
-            <div className="progress-track"><i style={{width:overallProgress+"%"}}/></div>
+            <div className="progress-heading"><strong>Overall progress</strong><span>{overviewMetrics.progress}% · {overviewMetrics.completed}/{overviewMetrics.total} done</span></div>
+            <div className="progress-track"><i style={{width:overviewMetrics.progress+"%"}}/></div>
           </div>
           <div className="overview-task-heading">
             <strong>All tasks</strong><span>{overviewTasksSorted.length}</span>
@@ -1614,8 +1603,8 @@ function App() {
             <div className="loading-block">Loading…</div>
           ) : overviewTasksSorted.length ? (
             <div className={listMode?"task-list-mode":"task-masonry"}>{overviewTasksSorted.map(t=>taskCard(t,true))}</div>
-          ) : overviewTasks.length ? (
-            <EmptyState title="No tasks match these filters" description="Adjust the filters or clear them to see your tasks." action={<Button variant="secondary" onClick={clearOverviewFilters}>Clear filters</Button>}/>
+          ) : tasks.length ? (
+            <EmptyState title="No tasks match these filters" description="Adjust the date range, status or priority filters to see your tasks." action={<Button variant="secondary" onClick={()=>{setRange("all");clearOverviewFilters();}}>Clear filters</Button>}/>
           ) : (
             <EmptyState title="No tasks yet" description="Add a task to see it here." action={<Button onClick={openNewTask}><Plus size={15}/> Add task</Button>}/>
           )}</section> : selectedBusiness ? <section className="page-section">
