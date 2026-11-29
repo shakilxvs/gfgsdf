@@ -257,6 +257,11 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
 export function mountTaskXvsMcp(app, dependencies) {
   const mcpLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   app.all(MCP_PATH, mcpLimiter, async (req, res, next) => {
+    // Static bearer tokens are only a development protocol-test gate.
+    // Production remains fail-closed until OAuth 2.1 is implemented and enabled.
+    if (process.env.NODE_ENV === "production") {
+      return res.status(503).json({ error: "TaskXVS MCP OAuth authorization is not configured." });
+    }
     const expectedHash = process.env.TASKXVS_MCP_TOKEN_SHA256 || "";
     const authorization = String(req.get("authorization") || "");
     const match = authorization.match(/^Bearer\s+(.+)$/i);
