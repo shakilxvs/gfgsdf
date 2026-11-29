@@ -240,7 +240,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
           completion_note=CASE WHEN $2='done' THEN NULLIF($3,'') ELSE NULL END,
           delayed_notified_at=CASE WHEN $2='done' THEN NULL ELSE delayed_notified_at END
          WHERE id=$1 RETURNING id,business_id,title,status,priority,deadline,completed_at,completion_note,updated_at`,
-        [taskId,status]
+        [taskId,status,completionNote]
       );
       await recordSystemActivity?.({
         event_type: "task_status_changed", entity_type: "task", entity_id: taskId,
