@@ -54,6 +54,31 @@ test("TaskXVS MCP rejects requests without a valid bearer token", async () => {
   }
 });
 
+test("TaskXVS MCP stays disabled in production until OAuth is implemented", async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousHash = process.env.TASKXVS_MCP_TOKEN_SHA256;
+  process.env.NODE_ENV = "production";
+  process.env.TASKXVS_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
+  const app = express();
+  app.use(express.json());
+  mountTaskXvsMcp(app, { pool: makePool(), recordSystemActivity: async () => {} });
+  const http = app.listen(0);
+  try {
+    const response = await fetch(`http://127.0.0.1:${http.address().port}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer test-secret" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1.0.0" } } })
+    });
+    assert.equal(response.status, 503);
+  } finally {
+    await new Promise(resolve => http.close(resolve));
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousHash === undefined) delete process.env.TASKXVS_MCP_TOKEN_SHA256;
+    else process.env.TASKXVS_MCP_TOKEN_SHA256 = previousHash;
+  }
+});
+
 test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async () => {
   const previous = process.env.TASKXVS_MCP_TOKEN_SHA256;
   process.env.TASKXVS_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
