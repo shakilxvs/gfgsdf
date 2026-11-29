@@ -4,6 +4,7 @@ import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import { z } from "zod";
 import { sanitizeTaskDescription } from "./taskRichText.js";
 import { normalizeBusinessWebsiteUrl } from "../businessWebsite.js";
+import rateLimit from "express-rate-limit";
 
 const MCP_PATH = "/mcp";
 const STATUSES = ["todo", "in_progress", "done"];
@@ -193,7 +194,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     const values = [taskId];
     const add = (column, value) => { values.push(value); fields.push(column + "=$" + values.length); };
     if (patch.title !== undefined) add("title", patch.title);
-    if (patch.description !== undefined) add("description", patch.description);
+    if (patch.description !== undefined) add("description", sanitizeTaskDescription(patch.description));
     if (patch.notes !== undefined) add("notes", patch.notes);
     if (patch.priority !== undefined) add("priority", patch.priority);
     if (patch.deadline !== undefined) add("deadline", patch.deadline);
@@ -254,7 +255,8 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
 }
 
 export function mountTaskXvsMcp(app, dependencies) {
-  app.all(MCP_PATH, async (req, res, next) => {
+  const mcpLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false });
+  app.all(MCP_PATH, mcpLimiter, async (req, res, next) => {
     const expectedHash = process.env.TASKXVS_MCP_TOKEN_SHA256 || "";
     const authorization = String(req.get("authorization") || "");
     const match = authorization.match(/^Bearer\s+(.+)$/i);
@@ -268,6 +270,7 @@ export function mountTaskXvsMcp(app, dependencies) {
         enableJsonResponse: true
       });
       await server.connect(transport);
+      res.on("close", () => { void transport.close().catch(() => {}); });
       await transport.handleRequest(req, res, req.body);
     } catch (error) {
       if (!res.headersSent) return res.status(500).json({ error: "MCP request failed." });
