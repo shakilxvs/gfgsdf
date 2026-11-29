@@ -180,8 +180,9 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
       status: z.enum(STATUSES),
       confirmStatusChange: z.literal(true),
       confirmCompletion: z.boolean().optional().default(false),
+      completionNote: z.string().max(3000).optional().default("")
     }
-  }, async ({ taskId, status, confirmCompletion }) => {
+  }, async ({ taskId, status, confirmCompletion, completionNote }) => {
     if (status === "done" && !confirmCompletion) return toolError("Marking a task done requires confirmCompletion=true.", "CONFIRMATION_REQUIRED");
     try {
       const current = await pool.query("SELECT id,business_id,status FROM tasks WHERE id=$1", [taskId]);
@@ -189,8 +190,9 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
       const result = await pool.query(
         `UPDATE tasks SET status=$2,
           completed_at=CASE WHEN $2='done' THEN COALESCE(completed_at,now()) ELSE NULL END,
+          completion_note=CASE WHEN $2='done' THEN NULLIF($3,'') ELSE NULL END,
           delayed_notified_at=CASE WHEN $2='done' THEN NULL ELSE delayed_notified_at END
-         WHERE id=$1 RETURNING id,business_id,title,status,priority,deadline,completed_at,updated_at`,
+         WHERE id=$1 RETURNING id,business_id,title,status,priority,deadline,completed_at,completion_note,updated_at`,
         [taskId,status]
       );
       await recordSystemActivity?.({
