@@ -255,7 +255,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
 }
 
 export function mountTaskXvsMcp(app, dependencies) {
-  const mcpLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-8", legacyHeaders: false });
+  const mcpLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   app.all(MCP_PATH, mcpLimiter, async (req, res, next) => {
     const expectedHash = process.env.TASKXVS_MCP_TOKEN_SHA256 || "";
     const authorization = String(req.get("authorization") || "");
