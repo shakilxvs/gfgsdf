@@ -24,7 +24,8 @@ function makePool() {
         return { rows: [{ id: "0bd816e4-58f8-4958-af27-6e301224b518", business_id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", status: "todo" }], rowCount: 1 };
       }
       if (sql.includes("UPDATE tasks SET status")) {
-        return { rows: [{ id: "0bd816e4-58f8-4958-af27-6e301224b518", business_id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", title: "MCP integration protocol test", status: values[1], priority: "normal" }], rowCount: 1 };
+        assert.equal(values.length, 3, "status update must bind task ID, status, and completion note");
+        return { rows: [{ id: "0bd816e4-58f8-4958-af27-6e301224b518", business_id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", title: "MCP integration protocol test", status: values[1], completion_note: values[2] || null, priority: "normal" }], rowCount: 1 };
       }
       if (sql.includes("SELECT t.id")) return { rows: [], rowCount: 0 };
       throw new Error("Unexpected SQL in MCP test: " + sql);
@@ -98,6 +99,29 @@ test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async (
     });
     assert.match(changed.content[0].text, /in_progress/);
     assert.equal(activity.length, 2);
+
+    const missingCompletionConfirmation = await client.callTool({
+      name: "taskxvs_set_task_status",
+      arguments: {
+        taskId: "0bd816e4-58f8-4958-af27-6e301224b518",
+        status: "done",
+        confirmStatusChange: true
+      }
+    });
+    assert.equal(missingCompletionConfirmation.isError, true);
+
+    const completed = await client.callTool({
+      name: "taskxvs_set_task_status",
+      arguments: {
+        taskId: "0bd816e4-58f8-4958-af27-6e301224b518",
+        status: "done",
+        confirmStatusChange: true,
+        confirmCompletion: true,
+        completionNote: "Verified by MCP test"
+      }
+    });
+    assert.match(completed.content[0].text, /Verified by MCP test/);
+    assert.equal(activity.length, 3);
     assert.equal(pool.calls.some(call => /whatsapp_notification_logs|sendBusinessWhatsAppNotification/i.test(call.sql)), false);
   } finally {
     await client.close().catch(() => {});
