@@ -1,0 +1,87 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import express from "express";
+import { Client } from "@modelcontextprotocol/client";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { mountTaskXvsMcp } from "./taskxvsMcp.js";
+
+function makePool() {
+  const calls = [];
+  return {
+    calls,
+    async query(sql, values = []) {
+      calls.push({ sql, values });
+      if (sql.includes("FROM businesses WHERE")) return { rows: [{ id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", name: "Shakil demo" }], rowCount: 1 };
+      if (sql.includes("INSERT INTO businesses")) return { rows: [{ id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", name: values[0], website_url: values[1], archived: false }], rowCount: 1 };
+      if (sql.includes("INSERT INTO tasks")) return { rows: [{ id: "0bd816e4-58f8-4958-af27-6e301224b518", business_id: values[0], title: values[2], status: "todo", priority: values[5] }], rowCount: 1 };
+      if (sql.includes("SELECT t.id")) return { rows: [], rowCount: 0 };
+      throw new Error("Unexpected SQL in MCP test: " + sql);
+    }
+  };
+}
+
+test("TaskXVS MCP requires a bearer token", async () => {
+  const oldHash = process.env.TASKXVS_MCP_TOKEN_SHA256;
+  process.env.TASKXVS_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
+  const app = express();
+  app.use(express.json());
+  mountTaskXvsMcp(app, { pool: makePool(), recordSystemActivity: async () => {} });
+  const http = app.listen(0);
+  try {
+    const address = http.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1.0.0" } } })
+    });
+    assert.equal(response.status, 401);
+  } finally {
+    await new Promise(resolve => http.close(resolve));
+    if (oldHash === undefined) delete process.env.TASKXVS_MCP_TOKEN_SHA256;
+    else process.env.TASKXVS_MCP_TOKEN_SHA256 = oldHash;
+  }
+});
+
+test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async () => {
+  const oldHash = process.env.TASKXVS_MCP_TOKEN_SHA256;
+  process.env.TASKXVS_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
+  const pool = makePool();
+  const activity = [];
+  const app = express();
+  app.use(express.json());
+  mountTaskXvsMcp(app, { pool, recordSystemActivity: async event => activity.push(event) });
+  const http = app.listen(0);
+  const address = http.address();
+  const client = new Client({ name: "taskxvs-test-client", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${address.port}/mcp`), {
+    requestInit: { headers: { authorization: "Bearer test-secret" } }
+  });
+  try {
+    await client.connect(transport);
+    const listed = await client.listTools();
+    const names = listed.tools.map(tool => tool.name);
+    assert.ok(names.includes("taskxvs_list_businesses"));
+    assert.ok(names.includes("taskxvs_create_task"));
+
+    const businesses = await client.callTool({ name: "taskxvs_list_businesses", arguments: {} });
+    assert.match(businesses.content[0].text, /Shakil demo/);
+
+    const created = await client.callTool({
+      name: "taskxvs_create_task",
+      arguments: {
+        businessId: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58",
+        title: "MCP integration protocol test",
+        description: "<p>Safe test</p>"
+      }
+    });
+    assert.match(created.content[0].text, /MCP integration protocol test/);
+    assert.equal(activity.length, 1);
+    assert.equal(pool.calls.some(call => /whatsapp_notification_logs|sendBusinessWhatsAppNotification/i.test(call.sql)), false);
+  } finally {
+    await client.close().catch(() => {});
+    await new Promise(resolve => http.close(resolve));
+    if (oldHash === undefined) delete process.env.TASKXVS_MCP_TOKEN_SHA256;
+    else process.env.TASKXVS_MCP_TOKEN_SHA256 = oldHash;
+  }
+});
