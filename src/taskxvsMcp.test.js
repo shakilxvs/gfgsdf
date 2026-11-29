@@ -15,7 +15,7 @@ function makePool() {
       if (sql.includes("FROM businesses WHERE")) return { rows: [{ id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", name: "Shakil demo" }], rowCount: 1 };
       if (sql.includes("INSERT INTO businesses")) return { rows: [{ id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", name: values[0], website_url: values[1], archived: false }], rowCount: 1 };
       if (sql.includes("INSERT INTO tasks")) return { rows: [{ id: "0bd816e4-58f8-4958-af27-6e301224b518", business_id: values[0], title: values[2], status: "todo", priority: values[5] }], rowCount: 1 };
-      if (sql.includes("SELECT t.id")) return { rows: [], rowCount: 0 };
+      if (sql.includes("SELECT id,business_id,status FROM tasks")) return { rows: [{ id: "0bd816e4-58f8-4958-af27-6e301224b518", business_id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", status: "todo" }], rowCount: 1 };\n      if (sql.includes("UPDATE tasks SET status")) return { rows: [{ id: "0bd816e4-58f8-4958-af27-6e301224b518", business_id: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58", title: "MCP integration protocol test", status: values[1], priority: "normal" }], rowCount: 1 };\n      if (sql.includes("SELECT t.id")) return { rows: [], rowCount: 0 };
       throw new Error("Unexpected SQL in MCP test: " + sql);
     }
   };
