@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/server";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import { z } from "zod";
+import { sanitizeTaskDescription } from "./taskRichText.js";
 
 const MCP_PATH = "/mcp";
 const STATUSES = ["todo", "in_progress", "done"];
@@ -114,7 +115,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
         `INSERT INTO tasks (business_id,category_id,title,description,notes,status,priority,created_date,start_date,deadline)
          VALUES ($1,$2,$3,$4,$5,'todo',$6,(now() AT TIME ZONE 'Asia/Dhaka')::date,$7,$8)
          RETURNING id,business_id,category_id,title,description,notes,status,priority,created_date,start_date,deadline,created_at,updated_at`,
-        [input.businessId,input.categoryId || null,input.title,input.description,input.notes,input.priority,input.startDate || null,input.deadline || null]
+        [input.businessId,input.categoryId || null,input.title,sanitizeTaskDescription(input.description),input.notes,input.priority,input.startDate || null,input.deadline || null]
       );
       const task = result.rows[0];
       await recordSystemActivity?.({
