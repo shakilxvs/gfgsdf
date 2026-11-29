@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeWhatsAppNotificationStatus } from "./src/whatsappNotificationStatus.js";
+import { mountTaskXvsMcp } from "./src/taskxvsMcp.js";
 import { sanitizeTaskDescription, taskDescriptionToPlainText, taskDescriptionToWhatsApp } from "./src/taskRichText.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1573,6 +1574,7 @@ app.get("/api/health",async(_req,res)=>{
   try{await pool.query("SELECT 1");res.json({ok:true,service:"taskxvs",emailReady:Boolean(RESEND_API_KEY&&RESEND_FROM),cloudinaryReady:cloudinaryIsConfigured()});}
   catch{res.status(503).json({ok:false});}
 });
+mountTaskXvsMcp(app,{pool,recordSystemActivity});
 app.use(express.static(path.join(__dirname,"dist"),{index:false,maxAge:"1h"}));
 app.get("*",(_req,res)=>{
   const index=path.join(__dirname,"dist","index.html");
