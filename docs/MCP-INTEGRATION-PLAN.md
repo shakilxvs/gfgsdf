@@ -17,7 +17,8 @@ Expose TaskXVS capabilities to ChatGPT through a real, authenticated Model Conte
 ## Architecture direction
 
 1. Add a separately authenticated MCP transport endpoint using the official MCP TypeScript SDK and Streamable HTTP transport.
-2. Keep MCP authentication separate from browser cookie sessions. Use short-lived, scoped credentials or a proper OAuth 2.1 authorization flow; never reuse the owner password, session cookie, database URL, or scheduler token as an MCP credential.
+2. The current static bearer-token verifier is a development-only protocol-test gate. It is not the final ChatGPT authentication design. Before any public deployment, replace it with OAuth 2.1 Authorization Code + PKCE, resource/audience validation, issuer/signature/expiry checks, refresh-token rotation, and protected-resource / authorization-server metadata compatible with ChatGPT CIMD or DCR. Prefer a maintained identity provider rather than inventing a production identity system.
+3. Keep MCP authentication separate from browser cookie sessions. Never reuse the owner password, session cookie, database URL, or scheduler token as an MCP credential.
 3. Put business and task operations behind a shared application service layer. The MCP adapter should call those services rather than duplicate SQL or call private UI routes.
 4. Keep each tool small and explicit, with strict Zod input schemas, bounded result sizes, and stable error codes.
 5. Derive the caller identity from verified MCP credentials. Enforce owner/member role and per-business read/write permissions on every operation.
@@ -43,6 +44,10 @@ Expose TaskXVS capabilities to ChatGPT through a real, authenticated Model Conte
 - Destructive operations require explicit confirmation and must be tested only against disposable sandbox records.
 - Do not deploy, merge to `taskxvs-production`, or change production Render/Neon resources without the owner's explicit authorization.
 
+## ChatGPT connection compatibility gate
+
+A technically working MCP server is not sufficient by itself. ChatGPT custom MCP connections with write tools currently require an eligible ChatGPT Business or Enterprise/Edu workspace; Pro is limited to read-only custom MCP use. The current account is Go, so direct ChatGPT write-tool connection is not currently available on this plan. Confirm the account/workspace entitlement before production connection work or any subscription change.
+
 ## Verification gates
 
 - Unit tests for input validation, permission decisions, notification policy, and tool result serialization.
@@ -54,4 +59,4 @@ Expose TaskXVS capabilities to ChatGPT through a real, authenticated Model Conte
 
 ## Current checkpoint
 
-The development branch currently matches `taskxvs-production` exactly. The sandbox branch contains the `Shakil demo` business and `MCP connector sandbox smoke test` task. Their business-scoped activity and WhatsApp notification counts are both zero. No MCP server implementation has been committed yet.
+The development branch contains an initial Streamable HTTP MCP endpoint, business/task tools, bearer-token gate for isolated protocol testing, and protocol tests. The bearer-token gate is temporary and is not ChatGPT-production-ready; OAuth 2.1 remains a release blocker. The sandbox branch contains the `Shakil demo` business and `MCP connector sandbox smoke test` task. Their business-scoped activity and WhatsApp notification counts were verified as zero before MCP implementation.
