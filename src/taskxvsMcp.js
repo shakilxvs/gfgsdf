@@ -3,6 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import { z } from "zod";
 import { sanitizeTaskDescription } from "./taskRichText.js";
+import { normalizeBusinessWebsiteUrl } from "../businessWebsite.js";
 
 const MCP_PATH = "/mcp";
 const STATUSES = ["todo", "in_progress", "done"];
@@ -90,6 +91,50 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
       );
       return toolResult(result.rows);
     } catch (error) { return toolError("Could not list tasks.", "DATABASE_ERROR"); }
+  });
+
+  server.registerTool("taskxvs_get_business", {
+    description: "Get one business workspace by its ID.",
+    inputSchema: { businessId: z.string().uuid() }
+  }, async ({ businessId }) => {
+    try {
+      const result = await pool.query(
+        "SELECT id,name,website_url,archived,created_at,updated_at FROM businesses WHERE id=$1",
+        [businessId]
+      );
+      return result.rowCount ? toolResult(result.rows[0]) : toolError("Business not found.", "NOT_FOUND");
+    } catch (error) { return toolError("Could not retrieve the business.", "DATABASE_ERROR"); }
+  });
+
+  server.registerTool("taskxvs_list_categories", {
+    description: "List categories for a business.",
+    inputSchema: { businessId: z.string().uuid() }
+  }, async ({ businessId }) => {
+    try {
+      const result = await pool.query(
+        "SELECT id,business_id,name,icon,color,position FROM categories WHERE business_id=$1 ORDER BY position,lower(name) LIMIT 200",
+        [businessId]
+      );
+      return toolResult(result.rows);
+    } catch (error) { return toolError("Could not list categories.", "DATABASE_ERROR"); }
+  });
+
+  server.registerTool("taskxvs_get_task", {
+    description: "Get a single task by its ID, including business and category context.",
+    inputSchema: { taskId: z.string().uuid() }
+  }, async ({ taskId }) => {
+    try {
+      const result = await pool.query(
+        `SELECT t.id,t.business_id,b.name AS business_name,t.category_id,c.name AS category_name,
+          t.title,t.description,t.notes,t.status,t.priority,t.created_date,t.start_date,t.deadline,
+          t.completed_at,t.completion_note,t.created_at,t.updated_at
+         FROM tasks t JOIN businesses b ON b.id=t.business_id
+         LEFT JOIN categories c ON c.id=t.category_id AND c.business_id=t.business_id
+         WHERE t.id=$1`,
+        [taskId]
+      );
+      return result.rowCount ? toolResult(result.rows[0]) : toolError("Task not found.", "NOT_FOUND");
+    } catch (error) { return toolError("Could not retrieve the task.", "DATABASE_ERROR"); }
   });
 
   server.registerTool("taskxvs_create_task", {
