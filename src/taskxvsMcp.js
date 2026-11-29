@@ -50,9 +50,10 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     inputSchema: { name: z.string().trim().min(1).max(60), websiteUrl: z.string().trim().max(500).optional() }
   }, async ({ name, websiteUrl }) => {
     try {
+      const normalizedWebsite = normalizeBusinessWebsiteUrl(websiteUrl);
       const result = await pool.query(
         "INSERT INTO businesses (name,website_url,position) VALUES ($1,$2,COALESCE((SELECT max(position)+1 FROM businesses),1)) RETURNING id,name,website_url,archived,created_at",
-        [name, websiteUrl || null]
+        [name, normalizedWebsite]
       );
       const business = result.rows[0];
       await recordSystemActivity?.({
