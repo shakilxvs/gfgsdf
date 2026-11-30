@@ -18,6 +18,15 @@ import { businessFaviconUrls } from "../businessWebsite.js";
 import { applyOverviewTaskFilters, filterOverviewTasks, getOverviewMetrics } from "./overviewDateFilter.js";
 import { moveBusinessInOrder } from "./businessOrdering.js";
 import { RichTextEditor, RichTextView, taskDescriptionPlainText } from "./TaskRichText.jsx";
+import {
+  firebaseAuth,
+  googleProvider,
+  GoogleAuthProvider,
+  linkWithCredential,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut as firebaseSignOut
+} from "./firebaseClient.js";
 function taskDescriptionPreview(value) {
   const plain = taskDescriptionPlainText(value).replace(/\\s+/g, " ").trim();
   const maxLength = 240;
@@ -216,28 +225,93 @@ function ConfirmDialog({config,onCancel,onConfirm}) {
 }
 
 
-function Login({onLogin}) {
-  const [username,setUsername]=useState("shakilxvs");
+function Login({onLogin,onGoogleLogin,onPasswordReset,firebaseAuthEnabled=false}) {
+  const [username,setUsername]=useState("");
   const [password,setPassword]=useState("");
   const [show,setShow]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [googleBusy,setGoogleBusy]=useState(false);
+  const [resetBusy,setResetBusy]=useState(false);
   const [error,setError]=useState("");
+  const [resetMessage,setResetMessage]=useState("");
+
   async function submit(e) {
-    e.preventDefault(); setBusy(true); setError("");
+    e.preventDefault();
+    setBusy(true);setError("");setResetMessage("");
     try { await onLogin(username,password); }
     catch(err) { setError(err.message); }
     finally { setBusy(false); }
   }
+
+  async function continueWithGoogle() {
+    setGoogleBusy(true);setError("");setResetMessage("");
+    try {
+      const result=await signInWithPopup(firebaseAuth,googleProvider);
+      await onGoogleLogin(await result.user.getIdToken(true));
+    } catch(err) {
+      if(err.code==="auth/account-exists-with-different-credential") {
+        const credential=GoogleAuthProvider.credentialFromError(err);
+        const email=err.customData?.email;
+        if(credential&&email&&password) {
+          try {
+            const existing=await signInWithEmailAndPassword(firebaseAuth,email,password);
+            await linkWithCredential(existing.user,credential);
+            await onGoogleLogin(await existing.user.getIdToken(true));
+            return;
+          } catch(linkError) {
+            setError(linkError.message||"Could not link this Google account. Check the password and try again.");
+          }
+        } else {
+          setError("This Google email already has password sign-in. Enter its current password above, then choose Google again to link it.");
+        }
+      } else {
+        setError(err.message||"Google sign-in could not be completed.");
+      }
+      await firebaseSignOut(firebaseAuth).catch(()=>{});
+    } finally { setGoogleBusy(false); }
+  }
+
+  async function resetPassword() {
+    const identifier=username.trim();
+    if(!identifier) {
+      setError("Enter your username or email first so we can find the right account.");
+      return;
+    }
+    setResetBusy(true);setError("");setResetMessage("");
+    try {
+      const result=await onPasswordReset(identifier);
+      setResetMessage(result.message||"If the account exists, Firebase will send a password reset email.");
+    } catch(err) {
+      setError(err.message);
+    } finally { setResetBusy(false); }
+  }
+
   return <main className="login-screen">
     <div className="login-panel">
       <div className="login-brand"><div className="login-mark"><ListChecks size={22} strokeWidth={2.4}/></div><div className="login-wordmark">XVSTASK</div></div>
       <div className="login-copy"><h1>Welcome back.</h1><p>One workspace for all your businesses.</p></div>
       <form onSubmit={submit} className="login-form">
-        <label className="field"><span>Login ID</span><div className="input-with-icon"><BriefcaseBusiness size={16}/><input value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" required /></div></label>
+        <label className="field"><span>{firebaseAuthEnabled?"Username or email":"Login ID"}</span><div className="input-with-icon"><BriefcaseBusiness size={16}/><input value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required /></div></label>
         <label className="field"><span>Password</span><div className="input-with-icon"><Lock size={15}/><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" minLength={4} required/><button type="button" className="reveal-button" onClick={()=>setShow(v=>!v)} aria-label={show?"Hide password":"Show password"}><Eye size={16}/></button></div></label>
         {error && <div className="login-error" role="alert"><AlertCircle size={15}/>{error}</div>}
-        <Button className="login-submit" disabled={busy}>{busy?"Signing in…":<>Sign in <ArrowUpRight size={16}/></>}</Button>
+        {resetMessage&&<div className="login-reset-message" role="status"><MailCheck size={15}/>{resetMessage}</div>}
+        <Button className="login-submit" disabled={busy||googleBusy}>{busy?"Signing in…":<>Sign in <ArrowUpRight size={16}/></>}</Button>
+        {firebaseAuthEnabled
+          ? <div className="login-help-row">
+              <button type="button" onClick={resetPassword} disabled={resetBusy||googleBusy}>{resetBusy?"Sending reset email…":"Forgot password?"}</button>
+              <a href="https://shakilxvs.com/contact" target="_blank" rel="noreferrer">Contact @shakilxvs</a>
+            </div>
+          : <div className="login-help-row">
+              <a href="https://shakilxvs.com/contact" target="_blank" rel="noreferrer">Don't know your password? Contact @shakilxvs</a>
+            </div>}
       </form>
+      {firebaseAuthEnabled&&<>
+        <div className="login-divider"><span>OR</span></div>
+        <button type="button" className="login-google" onClick={continueWithGoogle} disabled={googleBusy||busy}>
+          <span className="login-google-mark">G</span>
+          {googleBusy?"Connecting…":"Continue with Google"}
+        </button>
+      </>}
       <div className="login-foot"><span className="secure-dot"/> Secure workspace</div>
     </div>
     <div className="login-aside"><div className="aside-art"><div className="art-card art-card-one"><div className="art-label">TODAY'S FOCUS</div><div className="art-line long"/><div className="art-line medium"/><div className="art-row"><span/><span/><span/></div></div><div className="art-card art-card-two"><div className="art-check"><Check size={15}/></div><div className="art-line medium"/><div className="art-line short"/></div><div className="art-circle"/></div><div className="aside-note"><span>FOCUS BETTER.</span><span>MOVE WITH CLARITY.</span></div></div>
@@ -528,7 +602,7 @@ function BusinessManager({businesses,emailConfigured,isOwner,currentUserId,onClo
   </Modal>;
 }
 
-function UserManager({users,businesses,onClose,onSave,onDelete,onToggle}) {
+function UserManager({users,businesses,onClose,onSave,onDelete,onToggle,firebaseAuthEnabled=false}) {
   const [editing,setEditing]=useState(null);
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
@@ -567,9 +641,10 @@ function UserManager({users,businesses,onClose,onSave,onDelete,onToggle}) {
       <div className="form-grid">
         <label className="field"><span>Username</span><input value={username} onChange={e=>setUsername(e.target.value)} disabled={Boolean(editing)} minLength={3} maxLength={40} required/></label>
         <label className="field"><span>Display name</span><input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} required/></label>
-        <label className="field"><span>Email (optional)</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+        <label className="field"><span>Email address</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label>
         <label className="field"><span>WhatsApp number</span><input type="tel" inputMode="tel" value={whatsappNumber} onChange={e=>setWhatsappNumber(e.target.value)} placeholder="+8801XXXXXXXXX"/></label>
-        <label className="field"><span>{editing?"New password (leave blank to keep current)":"Password (minimum 4 characters)"}</span><input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={4} required={!editing} autoComplete="new-password"/></label>
+        {(!firebaseAuthEnabled||!editing)&&<label className="field"><span>{editing?"New password (minimum 6 characters, leave blank to keep current)":"Password (minimum 6 characters)"}</span><input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={6} required={!editing} autoComplete="new-password"/></label>}
+        {firebaseAuthEnabled&&editing&&<p className="form-hint">Passwords are managed by Firebase. The member can use Forgot password on the login page to create a new password.</p>}
       </div>
       <label className="inline-check"><input type="checkbox" checked={whatsappEnabled} onChange={e=>setWhatsappEnabled(e.target.checked)}/> Member has opted in to WhatsApp notifications</label>
       <p className="form-hint">Use international format with country code, for example +8801XXXXXXXXX. Only enable notifications when the member has agreed to receive them.</p>
@@ -1210,6 +1285,7 @@ function App() {
   const [sessionUser,setSessionUser]=useState(null);
   const [users,setUsers]=useState([]);
   const [emailConfigured,setEmailConfigured]=useState(false);
+  const [firebaseAuthEnabled,setFirebaseAuthEnabled]=useState(false);
   const [accountDetails,setAccountDetails]=useState(null);
   const [accountOpen,setAccountOpen]=useState(false);
   const [active,setActive]=useState(()=>{
@@ -1255,12 +1331,15 @@ function App() {
     setLoading(true);
     try {
       const result=await api("/api/bootstrap");
-      setBusinesses(result.businesses||[]);setCategories(result.categories||[]);setTasks(result.tasks||[]);setSessionUser(result.user||null);setEmailConfigured(Boolean(result.emailConfigured));
+      setBusinesses(result.businesses||[]);setCategories(result.categories||[]);setTasks(result.tasks||[]);setSessionUser(result.user||null);setEmailConfigured(Boolean(result.emailConfigured));setFirebaseAuthEnabled(Boolean(result.firebaseAuthEnabled));
       if(result.user?.role==="owner"){const [u,a]=await Promise.all([api("/api/admin/users"),api("/api/admin/activity?limit=60")]);setUsers(u.users||[]);setActivityItems(a.events||[]);}else{setUsers([]);setActivityItems([]);}
     } finally {setLoading(false);}
   }
   useEffect(()=>{
-    api("/api/auth/session").then(async s=>{if(s.authenticated){setAuthenticated(true);setSessionUser(s.user||null);await refresh();}}).catch(()=>{}).finally(()=>setChecking(false));
+    Promise.all([
+      api("/api/auth/config").then(config=>setFirebaseAuthEnabled(Boolean(config.firebaseAuthEnabled))).catch(()=>{}),
+      api("/api/auth/session").then(async s=>{if(s.authenticated){setAuthenticated(true);setSessionUser(s.user||null);await refresh();}}).catch(()=>{})
+    ]).finally(()=>setChecking(false));
   },[]);
   useEffect(()=>{
     try{
@@ -1303,8 +1382,18 @@ function App() {
     await api("/api/auth/login",{method:"POST",body:JSON.stringify({username,password})});
     setAuthenticated(true);await refresh();
   }
+  async function googleLogin(idToken) {
+    await api("/api/auth/google",{method:"POST",body:JSON.stringify({idToken})});
+    setAuthenticated(true);await refresh();
+  }
+  async function sendPasswordReset(identifier) {
+    return api("/api/auth/password-reset",{method:"POST",body:JSON.stringify({identifier})});
+  }
   async function logout() {
-    try{await api("/api/auth/logout",{method:"POST",body:"{}"});}finally{
+    try{
+      await api("/api/auth/logout",{method:"POST",body:"{}"});
+      await firebaseSignOut(firebaseAuth).catch(()=>{});
+    }finally{
       setAuthenticated(false);setSessionUser(null);setUsers([]);setBusinesses([]);setCategories([]);setTasks([]);setActive("overview");setSearch("");
     }
   }
@@ -1554,7 +1643,7 @@ function App() {
   const headerSub=search.trim()?"Across your assigned businesses":active==="overview"?"Your workspace":selectedBusiness?.name||"Business";
 
   if(checking)return <div className="boot-screen"><div className="boot-mark">S</div><span>Preparing your workspace…</span></div>;
-  if(!authenticated)return <Login onLogin={login}/>;
+  if(!authenticated)return <Login onLogin={login} onGoogleLogin={googleLogin} onPasswordReset={sendPasswordReset} firebaseAuthEnabled={firebaseAuthEnabled}/>;
   return <div className={`app-frame ${sidebarCollapsed?"app-collapsed":""}`}>
     <aside className={`sidebar ${mobileNav?"sidebar-open":""} ${sidebarCollapsed?"sidebar-collapsed":""}`}>
       <div className="sidebar-brand-row"><Brand collapsed={sidebarCollapsed} onClick={()=>setSidebarCollapsed(v=>!v)}/></div>
@@ -1704,7 +1793,7 @@ function App() {
     {modal==="task"&&<TaskForm task={editingTask} businesses={writableBusinesses} categories={categories} defaultBusiness={active==="overview"?writableBusinesses[0]?.id:active} onClose={()=>setModal(null)} onSave={values=>editingTask?updateTask(editingTask,values):addTask(values)} onUpdate={updateTask} onAttachmentUpdate={updateTaskAttachmentState} requestConfirmation={requestConfirmation}/>}
     {modal==="categories"&&selectedBusiness&&activeCanWrite&&<CategoryManager business={selectedBusiness} categories={categories} onClose={()=>setModal(null)} onAdd={addCategory} onEdit={editCategory} onDelete={deleteCategory}/>}
     {modal==="businesses"&&canCreateBusiness&&<BusinessManager businesses={businesses} emailConfigured={emailConfigured} isOwner={isOwner} currentUserId={sessionUser?.id} onClose={()=>setModal(null)} onAdd={addBusiness} onRename={renameBusiness} onArchive={archiveBusiness} onDelete={deleteBusiness}/>}
-    {modal==="users"&&isOwner&&<UserManager users={users} businesses={businesses} onClose={()=>{setModal(null);setSettingsOpen(true);}} onSave={saveUser} onDelete={deleteUser} onToggle={toggleUser}/>}
+    {modal==="users"&&isOwner&&<UserManager users={users} businesses={businesses} firebaseAuthEnabled={firebaseAuthEnabled} onClose={()=>{setModal(null);setSettingsOpen(true);}} onSave={saveUser} onDelete={deleteUser} onToggle={toggleUser}/>}
     {viewingTask&&<TaskDetails task={tasks.find(t=>t.id===viewingTask.id)||viewingTask} business={businesses.find(b=>b.id===viewingTask.business_id)} category={categories.find(c=>c.id===viewingTask.category_id)} today={today} canWrite={canWriteBusiness(viewingTask.business_id)} onClose={()=>setViewingTask(null)} onEdit={()=>{setEditingTask(tasks.find(t=>t.id===viewingTask.id)||viewingTask);setViewingTask(null);setModal("task");}} onComplete={()=>requestStatusChange(tasks.find(t=>t.id===viewingTask.id)||viewingTask,"done")}/>}
     {completingTask&&<CompleteTaskDialog task={completingTask} status={requestedStatus} note={completionNote} setNote={setCompletionNote} onCancel={()=>{setCompletingTask(null);setCompletionNote("");}} onConfirm={confirmCompletion} busy={completionBusy}/>}
     {activityOpen&&isOwner&&<ActivityFeed items={activityItems} onClose={()=>setActivityOpen(false)}/>}
