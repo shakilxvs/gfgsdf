@@ -968,7 +968,27 @@ app.post("/api/admin/whatsapp/test",requireAuth,requireOwner,async(req,res,next)
 app.get("/api/admin/whatsapp/logs",requireAuth,requireOwner,async(req,res,next)=>{
   try{
     const limit=Math.max(1,Math.min(100,Number.parseInt(req.query.limit,10)||50));
-    const result=await pool.query("SELECT l.id,l.event_type,l.recipient_number,COALESCE(q.status,l.status) AS status,COALESCE(q.error_message,l.error_message) AS error_message,l.created_at,COALESCE(q.sent_at,l.sent_at) AS sent_at,l.delivered_at,l.read_at,b.name AS business_name,t.title AS task_title,u.display_name AS recipient_name FROM whatsapp_notification_logs l LEFT JOIN whatsapp_gateway.outbound_queue q ON q.notification_log_id=l.id LEFT JOIN businesses b ON b.id=l.business_id LEFT JOIN tasks t ON t.id=l.task_id LEFT JOIN users u ON u.id=l.recipient_user_id ORDER BY l.created_at DESC LIMIT $1",[limit]);
+    const sentOnly=String(req.query.status||"").trim().toLowerCase()==="sent";
+    const result=await pool.query(
+      `SELECT l.id,l.event_type,l.recipient_number,
+              COALESCE(q.status,l.status) AS status,
+              COALESCE(q.error_message,l.error_message) AS error_message,
+              l.created_at,COALESCE(q.sent_at,l.sent_at) AS sent_at,
+              l.delivered_at,l.read_at,b.name AS business_name,
+              t.title AS task_title,u.display_name AS recipient_name,
+              CASE WHEN $2::boolean THEN q.message_body ELSE NULL END AS message_body
+       FROM whatsapp_notification_logs l
+       LEFT JOIN whatsapp_gateway.outbound_queue q ON q.notification_log_id=l.id
+       LEFT JOIN businesses b ON b.id=l.business_id
+       LEFT JOIN tasks t ON t.id=l.task_id
+       LEFT JOIN users u ON u.id=l.recipient_user_id
+       WHERE ($2::boolean=false OR COALESCE(q.status,l.status)='sent')
+       ORDER BY
+         CASE WHEN $2::boolean THEN COALESCE(q.sent_at,l.sent_at) END DESC NULLS LAST,
+         l.created_at DESC
+       LIMIT $1`,
+      [limit,sentOnly]
+    );
     res.set("Cache-Control","no-store").json({logs:result.rows});
   }catch(e){next(e);}
 });

@@ -3408,3 +3408,101 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 .modal-body .users-list { margin-bottom:17px; }
 .modal-body .activity-feed { padding-right:2px; }
+
+
+/* Owner-only recent WhatsApp delivery history. */
+.whatsapp-delivery-schedule p { font-size:10px; line-height:1.5; }
+.whatsapp-history-card {
+  display:grid;
+  gap:10px;
+  padding:14px;
+  border:1px solid #ecece8;
+  border-radius:13px;
+  background:#fff;
+}
+.whatsapp-history-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.whatsapp-history-heading > div { display:grid; gap:3px; min-width:0; }
+.whatsapp-history-heading strong { color:#333; font-size:12px; }
+.whatsapp-history-heading span { color:#777; font-size:10px; line-height:1.45; }
+.whatsapp-history-heading button {
+  flex:0 0 auto;
+  padding:7px 10px;
+  border:1px solid #e7e7e3;
+  border-radius:999px;
+  color:#333;
+  background:#f7f7f5;
+  font-size:10px;
+  font-weight:700;
+  cursor:pointer;
+}
+.whatsapp-history-heading button:disabled { opacity:.55; cursor:wait; }
+.whatsapp-history-list {
+  display:grid;
+  gap:8px;
+  max-height:340px;
+  overflow:auto;
+  padding-right:2px;
+}
+.whatsapp-history-item {
+  display:grid;
+  gap:7px;
+  min-width:0;
+  padding:10px 11px;
+  border:1px solid #eeeeea;
+  border-radius:10px;
+  background:#fcfcfb;
+}
+.whatsapp-history-item-header {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+.whatsapp-history-recipient { display:grid; gap:3px; min-width:0; }
+.whatsapp-history-recipient strong {
+  color:#303030;
+  font-size:11px;
+  overflow-wrap:anywhere;
+}
+.whatsapp-history-recipient span {
+  color:#898989;
+  font-size:9px;
+  line-height:1.4;
+  text-transform:capitalize;
+}
+.whatsapp-history-item time {
+  flex:0 0 auto;
+  color:#888;
+  font-size:9px;
+  line-height:1.4;
+  white-space:nowrap;
+}
+.whatsapp-history-item pre {
+  max-height:90px;
+  overflow:auto;
+  margin:0;
+  color:#777;
+  font-family:inherit;
+  font-size:10px;
+  line-height:1.5;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.whatsapp-history-state {
+  margin:0;
+  color:#888;
+  font-size:10px;
+  line-height:1.5;
+}
+.whatsapp-history-state.is-error { color:#b42318; }
+
+@media (max-width:520px) {
+  .whatsapp-history-heading { align-items:flex-start; }
+  .whatsapp-history-item-header { flex-direction:column; gap:4px; }
+  .whatsapp-history-item time { white-space:normal; }
+}

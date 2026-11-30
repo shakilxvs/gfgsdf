@@ -590,6 +590,9 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
+  const [sentMessages,setSentMessages]=useState([]);
+  const [sentMessagesLoading,setSentMessagesLoading]=useState(true);
+  const [sentMessagesError,setSentMessagesError]=useState("");
   const [timezone,setTimezone]=useState("America/New_York");
   const [clockNow,setClockNow]=useState(()=>new Date());
   const [timezoneSaving,setTimezoneSaving]=useState(false);
@@ -617,6 +620,29 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
     refresh();
     const timer=setInterval(refresh,5000);
     return ()=>{active=false;clearInterval(timer);};
+  },[]);
+  async function loadSentMessages(){
+    setSentMessagesLoading(true);
+    setSentMessagesError("");
+    try{
+      const result=await api("/api/admin/whatsapp/logs?status=sent&limit=10");
+      setSentMessages(Array.isArray(result.logs)?result.logs:[]);
+    }catch(err){
+      setSentMessagesError(err.message);
+    }finally{
+      setSentMessagesLoading(false);
+    }
+  }
+  useEffect(()=>{
+    let active=true;
+    api("/api/admin/whatsapp/logs?status=sent&limit=10").then(result=>{
+      if(active)setSentMessages(Array.isArray(result.logs)?result.logs:[]);
+    }).catch(err=>{
+      if(active)setSentMessagesError(err.message);
+    }).finally(()=>{
+      if(active)setSentMessagesLoading(false);
+    });
+    return ()=>{active=false;};
   },[]);
   useEffect(()=>{
     let active=true;
@@ -828,10 +854,46 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
         <p>Start the worker below. XVSTASK will display a fresh QR code here automatically. Keep the GitHub Actions run active while scanning it.</p>
         <a href="https://github.com/shakilxvs/gfgsdf/actions/workflows/taskxvs-whatsapp-worker.yml" target="_blank" rel="noreferrer">Open XVSTASK WhatsApp worker workflow <ArrowUpRight size={13}/></a>
       </div>}
-      <div className="whatsapp-cloud-steps">
+      <div className="whatsapp-cloud-steps whatsapp-delivery-schedule">
         <strong>Automatic delivery schedule</strong>
         <p>Each worker session runs for up to 5 hours 45 minutes and checks the message queue every 5 minutes while connected. About 5 minutes before a session ends, it automatically queues its replacement. A separate watchdog checks every 10 minutes and recovers failed or missed handoffs. The concurrency lock ensures only one WhatsApp session runs at a time. No manual restart is needed during normal operation.</p>
         <p>GitHub may still delay runner starts, so a short handoff gap is possible. If WhatsApp logs the sender out or invalidates the linked device, automatic retries pause to avoid a reconnect loop and the sender must be relinked. This is not a guaranteed 24/7 connection.</p>
+      </div>
+      <div className="whatsapp-history-card">
+        <div className="whatsapp-history-heading">
+          <div>
+            <strong>Last 10 sent messages</strong>
+            <span>Most recent messages successfully sent by the WhatsApp worker.</span>
+          </div>
+          <button type="button" onClick={loadSentMessages} disabled={sentMessagesLoading}>
+            {sentMessagesLoading?"Loading…":"Refresh"}
+          </button>
+        </div>
+        {sentMessagesError
+          ? <p className="whatsapp-history-state is-error">{sentMessagesError}</p>
+          : sentMessagesLoading
+            ? <p className="whatsapp-history-state">Loading sent messages…</p>
+            : sentMessages.length===0
+              ? <p className="whatsapp-history-state">No sent messages found yet.</p>
+              : <div className="whatsapp-history-list">
+                  {sentMessages.map(message=>{
+                    const sentAt=message.sent_at||message.created_at;
+                    const sentLabel=sentAt
+                      ? new Intl.DateTimeFormat("en-US",{timeZone:timezone,month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(sentAt))
+                      : "Sent";
+                    const eventLabel=String(message.event_type||"Notification").replaceAll("_"," ");
+                    return <article className="whatsapp-history-item" key={message.id}>
+                      <div className="whatsapp-history-item-header">
+                        <div className="whatsapp-history-recipient">
+                          <strong>{message.recipient_number}</strong>
+                          <span>{[message.business_name,eventLabel].filter(Boolean).join(" · ")}</span>
+                        </div>
+                        <time dateTime={sentAt||undefined}>{sentLabel}</time>
+                      </div>
+                      <pre>{message.message_body||"Message preview unavailable."}</pre>
+                    </article>;
+                  })}
+                </div>}
       </div>
       {error&&<div className="form-error">{error}</div>}
       <div className="modal-actions">
