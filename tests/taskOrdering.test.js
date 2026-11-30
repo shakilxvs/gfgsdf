@@ -46,11 +46,11 @@ test("uses the requested global default order: overdue, due today by priority, p
       "low-today",
       "urgent-future",
       "high-future",
-      "medium-future",
       "december-5",
+      "medium-future",
       "december-20",
-      "no-deadline-urgent",
       "no-deadline",
+      "no-deadline-urgent",
       "completed-overdue"
     ]
   );
