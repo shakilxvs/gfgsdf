@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import pg from "pg";
 import { cert, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { FIREBASE_CONFIG } from "../src/firebaseConfig.js";
 
 const PROJECT_ID = "xvstask";
 const STANDARD_SCRYPT = {
@@ -54,6 +55,46 @@ async function findAuthUser(auth, uid, email) {
     throw new Error(`Firebase email ${email} already belongs to a different UID. No account was changed.`);
   }
   return byUid;
+}
+
+async function verifyStandardScryptImport(auth) {
+  const uid = crypto.randomUUID();
+  const password = crypto.randomBytes(32).toString("base64url");
+  const salt = crypto.randomBytes(32);
+  const passwordHash = crypto.scryptSync(password,salt,64);
+  const email = `xvstask-scrypt-check-${uid}@example.net`;
+  let imported = false;
+  try {
+    const result = await auth.importUsers([{
+      uid,
+      email,
+      passwordHash,
+      passwordSalt: salt,
+      emailVerified: false,
+      disabled: false
+    }], { hash: STANDARD_SCRYPT });
+    if (result.failureCount || result.successCount !== 1) {
+      throw new Error("Firebase rejected the temporary STANDARD_SCRYPT compatibility test account.");
+    }
+    imported = true;
+
+    const response = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email,password,returnSecureToken: true })
+      }
+    );
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.localId !== uid || !payload.idToken) {
+      throw new Error("Firebase imported the test user but could not verify its original password. No real workspace accounts were imported.");
+    }
+  } finally {
+    if (imported) await auth.deleteUser(uid).catch(error => {
+      console.error("Temporary Firebase Scrypt test cleanup failed:", error.code || "unknown_error");
+    });
+  }
 }
 
 async function main() {
@@ -175,6 +216,11 @@ async function main() {
         displayName: user.display_name,
         disabled: user.active === false
       });
+    }
+
+    if (APPLY) {
+      await verifyStandardScryptImport(auth);
+      console.log("Firebase STANDARD_SCRYPT compatibility test passed.");
     }
 
     if (missing.length) {
