@@ -30,6 +30,15 @@ CREATE TABLE IF NOT EXISTS businesses (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS businesses_name_uq ON businesses (lower(name));
 
+CREATE TABLE IF NOT EXISTS business_assignments (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  permission text NOT NULL DEFAULT 'read' CHECK (permission IN ('read','write')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id,business_id)
+);
+CREATE INDEX IF NOT EXISTS business_assignments_business_idx ON business_assignments (business_id);
+
 CREATE TABLE IF NOT EXISTS categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
