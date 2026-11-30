@@ -1286,12 +1286,19 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
 });
 app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, next) => {
   const client = await pool.connect();
+  let transactionOpen = false;
+  let firebaseUserBefore = null;
+  let firebaseUserChanged = false;
   try {
     await client.query("BEGIN");
+    transactionOpen = true;
     const existing = await client.query("SELECT id,username,display_name,email,active,role FROM users WHERE id=$1", [req.params.id]);
-    if (!existing.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "User not found." }); }
-    if (existing.rows[0].role !== "member") { await client.query("ROLLBACK"); return res.status(403).json({ error: "The workspace owner account cannot be edited here." }); }
+    if (!existing.rowCount) { await client.query("ROLLBACK"); transactionOpen = false; return res.status(404).json({ error: "User not found." }); }
+    if (existing.rows[0].role !== "member") { await client.query("ROLLBACK"); transactionOpen = false; return res.status(403).json({ error: "The workspace owner account cannot be edited here." }); }
     if (FIREBASE_AUTH_ENABLED && !firebaseAdminAuth) throw Object.assign(new Error("Firebase Admin SDK is not configured."), { status: 503 });
+    if (FIREBASE_AUTH_ENABLED && req.body?.password) {
+      throw Object.assign(new Error("Use the password-reset email from the login page to change a Firebase password."), { status: 400 });
+    }
     if (FIREBASE_AUTH_ENABLED && req.body?.email !== undefined) {
       const nextEmail = String(req.body.email || "").trim();
       if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(nextEmail)) {
@@ -1325,10 +1332,7 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     }
     if (req.body?.password) {
       const password = String(req.body.password);
-      const minimumPasswordLength = FIREBASE_AUTH_ENABLED ? 6 : 4;
-      if (password.length < minimumPasswordLength) {
-        throw Object.assign(new Error(`Use a password with at least ${minimumPasswordLength} characters.`),{status:400});
-      }
+      if (password.length < 4) throw Object.assign(new Error("Use a password with at least 4 characters."),{status:400});
       const credentials = newPasswordRecord(password);
       await client.query("UPDATE users SET password_salt=$2,password_hash=$3,token_version=token_version+1 WHERE id=$1",
         [req.params.id,credentials.salt,credentials.hash]);
@@ -1350,25 +1354,32 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
       const firebaseUpdates = {};
       if (req.body?.display_name !== undefined) firebaseUpdates.displayName = String(req.body.display_name || "").trim();
       if (req.body?.email !== undefined) {
-        const nextEmail = String(req.body.email || "").trim();
-        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(nextEmail)) {
-          throw Object.assign(new Error("Enter one valid email address for this Firebase account."), { status: 400 });
-        }
-        firebaseUpdates.email = nextEmail;
+        firebaseUpdates.email = String(req.body.email || "").trim();
         firebaseUpdates.emailVerified = false;
       }
       if (typeof req.body?.active === "boolean") firebaseUpdates.disabled = !req.body.active;
-      if (req.body?.password) firebaseUpdates.password = String(req.body.password);
       if (Object.keys(firebaseUpdates).length) {
+        firebaseUserBefore = await firebaseAdminAuth.getUser(req.params.id);
         await firebaseAdminAuth.updateUser(req.params.id, firebaseUpdates);
+        firebaseUserChanged = true;
       }
     }
     await client.query("COMMIT");
+    transactionOpen = false;
     res.json(result.rows[0]);
     const eventType=typeof req.body.active==="boolean"?(req.body.active?"team_member_enabled":"team_member_disabled"):"team_member_updated";
     recordActivity(req,{event_type:eventType,entity_type:"team_member",entity_id:req.params.id,title:`Updated team member ${result.rows[0].username}`,details:{display_name:result.rows[0].display_name,active:result.rows[0].active,assignments_changed:Array.isArray(req.body?.assignments),assignments:Array.isArray(req.body?.assignments)?req.body.assignments.map(a=>({business_id:a.business_id,permission:a.permission})):undefined}});
   } catch(e) {
-    await client.query("ROLLBACK").catch(()=>{});
+    if(transactionOpen)await client.query("ROLLBACK").catch(()=>{});
+    if(firebaseUserChanged&&firebaseUserBefore&&firebaseAdminAuth){
+      await firebaseAdminAuth.updateUser(req.params.id,{
+        email:firebaseUserBefore.email,
+        displayName:firebaseUserBefore.displayName,
+        disabled:firebaseUserBefore.disabled
+      }).catch(rollbackError=>{
+        console.error("Firebase team member rollback failed:",rollbackError.code||"unknown_error");
+      });
+    }
     if(e.code==="23503")return res.status(400).json({error:"One of the selected businesses does not exist."});
     if(e.code==="23505")return res.status(409).json({error:"That username or email is already in use."});
     if(e.code==="auth/email-already-exists")return res.status(409).json({error:"That email is already linked to another Firebase account."});
@@ -1376,6 +1387,7 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     next(e);
   } finally { client.release(); }
 });
+
 app.delete("/api/admin/users/:id", requireAuth, requireOwner, async (req,res,next) => {
   try {
     const current=await pool.query("SELECT id,username,display_name,role FROM users WHERE id=$1",[req.params.id]);
