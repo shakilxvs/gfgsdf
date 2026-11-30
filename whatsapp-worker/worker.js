@@ -11,7 +11,7 @@ import pg from "pg";
 const { Pool } = pg;
 import pino from "pino";
 import QRCode from "qrcode";
-import { postTaskXvsInternal } from "./internal-api.js";
+import { postXvstaskInternal } from "./internal-api.js";
 import { dispatchWorkerSuccessor } from "./handoff.js";
 
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -193,7 +193,7 @@ async function triggerOwnerDeadlineReminderSweep(force = false) {
       return;
     }
 
-    await postTaskXvsInternal({
+    await postXvstaskInternal({
       baseUrl: TASKXVS_BASE_URL,
       path: "/api/internal/notifications/deadlines",
       token,
@@ -204,7 +204,7 @@ async function triggerOwnerDeadlineReminderSweep(force = false) {
     });
     logger.info("Owner deadline reminder check completed");
   } catch (error) {
-    // If TaskXVS is temporarily unavailable, retry in five minutes, not one hour.
+    // If XVSTASK is temporarily unavailable, retry in five minutes, not one hour.
     lastDeadlineSweepAt = Date.now() - OWNER_REMINDER_SWEEP_INTERVAL_MS + 5 * 60 * 1000;
     logger.warn({ error: error.message }, "Owner deadline reminder handoff failed");
   }
@@ -278,7 +278,7 @@ async function processPendingNotificationLogSyncs(force = false) {
 
   for (const item of pending.rows) {
     try {
-      await postTaskXvsInternal({
+      await postXvstaskInternal({
         baseUrl: TASKXVS_BASE_URL,
         path: "/api/internal/notifications/whatsapp-status",
         token,
@@ -433,7 +433,7 @@ async function runSocketSession() {
         const sessionConflict = code === DisconnectReason.connectionReplaced;
         loggedOut = code === DisconnectReason.loggedOut || sessionConflict;
         const disconnectMessage = sessionConflict
-          ? "WhatsApp session conflict: another linked session replaced this worker. Automatic retries are stopped to prevent a reconnect loop. Close any other active TaskXVS worker, then use Reconnect WhatsApp in owner Settings."
+          ? "WhatsApp session conflict: another linked session replaced this worker. Automatic retries are stopped to prevent a reconnect loop. Close any other active XVSTASK worker, then use Reconnect WhatsApp in owner Settings."
           : code === DisconnectReason.loggedOut
             ? "WhatsApp sender was logged out or unlinked from the phone. Use Reconnect WhatsApp in owner Settings to create a fresh QR login."
             : (update.lastDisconnect?.error?.message || "WhatsApp connection closed.");
@@ -514,6 +514,6 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error("TaskXVS WhatsApp worker failed:", error.message);
+  console.error("XVSTASK WhatsApp worker failed:", error.message);
   process.exitCode = 1;
 });
