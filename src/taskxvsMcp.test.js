@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import express from "express";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { mountTaskXvsMcp } from "./taskxvsMcp.js";
+import { mountXvstaskMcp } from "./taskxvsMcp.js";
 
 function makePool() {
   const calls = [];
@@ -33,12 +33,12 @@ function makePool() {
   };
 }
 
-test("TaskXVS MCP rejects requests without a valid bearer token", async () => {
-  const previous = process.env.TASKXVS_MCP_TOKEN_SHA256;
-  process.env.TASKXVS_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
+test("XVSTASK MCP rejects requests without a valid bearer token", async () => {
+  const previous = process.env.XVSTASK_MCP_TOKEN_SHA256;
+  process.env.XVSTASK_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
   const app = express();
   app.use(express.json());
-  mountTaskXvsMcp(app, { pool: makePool(), recordSystemActivity: async () => {} });
+  mountXvstaskMcp(app, { pool: makePool(), recordSystemActivity: async () => {} });
   const http = app.listen(0);
   try {
     const response = await fetch(`http://127.0.0.1:${http.address().port}/mcp`, {
@@ -49,19 +49,19 @@ test("TaskXVS MCP rejects requests without a valid bearer token", async () => {
     assert.equal(response.status, 401);
   } finally {
     await new Promise(resolve => http.close(resolve));
-    if (previous === undefined) delete process.env.TASKXVS_MCP_TOKEN_SHA256;
-    else process.env.TASKXVS_MCP_TOKEN_SHA256 = previous;
+    if (previous === undefined) delete process.env.XVSTASK_MCP_TOKEN_SHA256;
+    else process.env.XVSTASK_MCP_TOKEN_SHA256 = previous;
   }
 });
 
-test("TaskXVS MCP stays disabled in production until OAuth is implemented", async () => {
+test("XVSTASK MCP stays disabled in production until OAuth is implemented", async () => {
   const previousNodeEnv = process.env.NODE_ENV;
-  const previousHash = process.env.TASKXVS_MCP_TOKEN_SHA256;
+  const previousHash = process.env.XVSTASK_MCP_TOKEN_SHA256;
   process.env.NODE_ENV = "production";
-  process.env.TASKXVS_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
+  process.env.XVSTASK_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
   const app = express();
   app.use(express.json());
-  mountTaskXvsMcp(app, { pool: makePool(), recordSystemActivity: async () => {} });
+  mountXvstaskMcp(app, { pool: makePool(), recordSystemActivity: async () => {} });
   const http = app.listen(0);
   try {
     const response = await fetch(`http://127.0.0.1:${http.address().port}/mcp`, {
@@ -74,21 +74,21 @@ test("TaskXVS MCP stays disabled in production until OAuth is implemented", asyn
     await new Promise(resolve => http.close(resolve));
     if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousNodeEnv;
-    if (previousHash === undefined) delete process.env.TASKXVS_MCP_TOKEN_SHA256;
-    else process.env.TASKXVS_MCP_TOKEN_SHA256 = previousHash;
+    if (previousHash === undefined) delete process.env.XVSTASK_MCP_TOKEN_SHA256;
+    else process.env.XVSTASK_MCP_TOKEN_SHA256 = previousHash;
   }
 });
 
-test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async () => {
-  const previous = process.env.TASKXVS_MCP_TOKEN_SHA256;
-  process.env.TASKXVS_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
+test("XVSTASK MCP exposes business and task tools over Streamable HTTP", async () => {
+  const previous = process.env.XVSTASK_MCP_TOKEN_SHA256;
+  process.env.XVSTASK_MCP_TOKEN_SHA256 = crypto.createHash("sha256").update("test-secret").digest("hex");
   const pool = makePool();
   const activity = [];
   const app = express();
   app.use(express.json());
-  mountTaskXvsMcp(app, { pool, recordSystemActivity: async event => activity.push(event) });
+  mountXvstaskMcp(app, { pool, recordSystemActivity: async event => activity.push(event) });
   const http = app.listen(0);
-  const client = new Client({ name: "taskxvs-test-client", version: "1.0.0" });
+  const client = new Client({ name: "xvstask-test-client", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${http.address().port}/mcp`), {
     requestInit: { headers: { authorization: "Bearer test-secret" } }
   });
@@ -96,15 +96,15 @@ test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async (
     await client.connect(transport);
     const listed = await client.listTools();
     const names = listed.tools.map(tool => tool.name);
-    assert.ok(names.includes("taskxvs_list_businesses"));
-    assert.ok(names.includes("taskxvs_create_task"));
-    assert.ok(names.includes("taskxvs_set_task_status"));
+    assert.ok(names.includes("xvstask_list_businesses"));
+    assert.ok(names.includes("xvstask_create_task"));
+    assert.ok(names.includes("xvstask_set_task_status"));
 
-    const businesses = await client.callTool({ name: "taskxvs_list_businesses", arguments: {} });
+    const businesses = await client.callTool({ name: "xvstask_list_businesses", arguments: {} });
     assert.match(businesses.content[0].text, /Shakil demo/);
 
     const created = await client.callTool({
-      name: "taskxvs_create_task",
+      name: "xvstask_create_task",
       arguments: {
         businessId: "eec2971f-05a0-463d-b4b5-ebaa3c65ab58",
         title: "MCP integration protocol test",
@@ -115,7 +115,7 @@ test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async (
     assert.equal(activity.length, 1);
 
     const changed = await client.callTool({
-      name: "taskxvs_set_task_status",
+      name: "xvstask_set_task_status",
       arguments: {
         taskId: "0bd816e4-58f8-4958-af27-6e301224b518",
         status: "in_progress",
@@ -126,7 +126,7 @@ test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async (
     assert.equal(activity.length, 2);
 
     const missingCompletionConfirmation = await client.callTool({
-      name: "taskxvs_set_task_status",
+      name: "xvstask_set_task_status",
       arguments: {
         taskId: "0bd816e4-58f8-4958-af27-6e301224b518",
         status: "done",
@@ -136,7 +136,7 @@ test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async (
     assert.equal(missingCompletionConfirmation.isError, true);
 
     const completed = await client.callTool({
-      name: "taskxvs_set_task_status",
+      name: "xvstask_set_task_status",
       arguments: {
         taskId: "0bd816e4-58f8-4958-af27-6e301224b518",
         status: "done",
@@ -151,7 +151,7 @@ test("TaskXVS MCP exposes business and task tools over Streamable HTTP", async (
   } finally {
     await client.close().catch(() => {});
     await new Promise(resolve => http.close(resolve));
-    if (previous === undefined) delete process.env.TASKXVS_MCP_TOKEN_SHA256;
-    else process.env.TASKXVS_MCP_TOKEN_SHA256 = previous;
+    if (previous === undefined) delete process.env.XVSTASK_MCP_TOKEN_SHA256;
+    else process.env.XVSTASK_MCP_TOKEN_SHA256 = previous;
   }
 });
