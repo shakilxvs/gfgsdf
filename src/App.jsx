@@ -1086,7 +1086,7 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
                       : "Sent";
                     const recipientName=message.recipient_name||message.recipient_number||"WhatsApp contact";
                     const eventLabel=String(message.event_type||"Notification").replaceAll("_"," ").replace(/^./,letter=>letter.toUpperCase());
-                    const preview=String(message.message_body||"Message preview unavailable.").replace(/\\s+/g," ").trim();
+                    const preview=String(message.message_body||"Message preview unavailable.").replace(/\s+/g," ").trim();
                     return <button
                       className="whatsapp-chat-row"
                       key={message.id}
