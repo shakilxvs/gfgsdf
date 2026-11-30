@@ -17,82 +17,118 @@ function task(id, overrides = {}) {
   };
 }
 
-test("puts overdue and tasks due within two days first, regardless of priority", () => {
+test("uses the requested global default order: overdue, due today by priority, priority work, dates, no deadline, completed", () => {
   const tasks = [
-    task("urgent-next-week", { priority: "urgent", deadline: "2026-12-04" }),
-    task("due-in-two-days", { deadline: "2026-11-28" }),
-    task("due-today-low", { priority: "low", deadline: "2026-11-26" }),
-    task("overdue", { deadline: "2026-11-24" }),
-    task("due-tomorrow-urgent", { priority: "urgent", deadline: "2026-11-27" })
-  ];
-
-  assert.deepEqual(
-    smartSortTasks(tasks, TODAY).map(item => item.id),
-    ["overdue", "due-today-low", "due-tomorrow-urgent", "due-in-two-days", "urgent-next-week"]
-  );
-});
-
-test("puts explicitly prioritized tasks ahead of regular tasks and ignores their deadlines", () => {
-  const tasks = [
-    task("normal-far", { deadline: "2026-12-20" }),
-    task("low-priority", { priority: "low", deadline: "2026-12-10" }),
-    task("high-no-deadline", { priority: "high" }),
-    task("urgent-far", { priority: "urgent", deadline: "2027-01-20" }),
-    task("normal-near-future", { deadline: "2026-12-05" })
-  ];
-
-  assert.deepEqual(
-    smartSortTasks(tasks, TODAY).map(item => item.id),
-    ["urgent-far", "high-no-deadline", "low-priority", "normal-far", "normal-near-future"]
-  );
-});
-
-test("sorts regular dated unfinished tasks by latest deadline first", () => {
-  const tasks = [
-    task("december-10", { deadline: "2026-12-10" }),
+    task("no-deadline", { updated_at: "2026-11-20T10:00:00.000Z" }),
     task("december-20", { deadline: "2026-12-20" }),
-    task("december-15", { deadline: "2026-12-15" })
+    task("due-today-normal", { deadline: TODAY }),
+    task("urgent-future", { priority: "urgent", deadline: "2026-12-12" }),
+    task("overdue-older", { deadline: "2026-11-20" }),
+    task("high-today", { priority: "high", deadline: TODAY }),
+    task("december-5", { deadline: "2026-12-05" }),
+    task("completed-overdue", { status: "done", deadline: "2026-11-01", priority: "urgent" }),
+    task("overdue-nearer", { deadline: "2026-11-25" }),
+    task("medium-future", { priority: "normal", deadline: "2026-12-05" }),
+    task("urgent-today", { priority: "urgent", deadline: TODAY }),
+    task("high-future", { priority: "high", deadline: "2026-12-20" }),
+    task("low-today", { priority: "low", deadline: TODAY }),
+    task("no-deadline-urgent", { priority: "urgent" })
   ];
 
   assert.deepEqual(
     smartSortTasks(tasks, TODAY).map(item => item.id),
-    ["december-20", "december-15", "december-10"]
+    [
+      "overdue-nearer",
+      "overdue-older",
+      "urgent-today",
+      "high-today",
+      "due-today-normal",
+      "low-today",
+      "urgent-future",
+      "high-future",
+      "medium-future",
+      "december-5",
+      "december-20",
+      "no-deadline-urgent",
+      "no-deadline",
+      "completed-overdue"
+    ]
   );
 });
 
-test("places no-deadline unfinished tasks after dated tasks and completed tasks last", () => {
+test("orders same-priority future tasks by nearest deadline", () => {
   const tasks = [
-    task("done-urgent-tomorrow", { status: "done", priority: "urgent", deadline: "2026-11-27" }),
-    task("normal-no-deadline"),
-    task("normal-dated", { deadline: "2026-12-20" }),
-    task("done-no-deadline", { status: "done" })
+    task("urgent-dec-20", { priority: "urgent", deadline: "2026-12-20" }),
+    task("urgent-dec-5", { priority: "urgent", deadline: "2026-12-05" }),
+    task("high-dec-12", { priority: "high", deadline: "2026-12-12" }),
+    task("urgent-dec-12", { priority: "urgent", deadline: "2026-12-12" })
   ];
 
   assert.deepEqual(
     smartSortTasks(tasks, TODAY).map(item => item.id),
-    ["normal-dated", "normal-no-deadline", "done-urgent-tomorrow", "done-no-deadline"]
+    ["urgent-dec-5", "urgent-dec-12", "urgent-dec-20", "high-dec-12"]
   );
 });
 
-test("supports existing manual sorting within the smart groups without moving tasks between groups", () => {
+test("overdue tasks appear before due-today tasks and the most recently overdue deadline comes first", () => {
   const tasks = [
-    task("priority-z", { priority: "high", title: "Z task" }),
-    task("priority-a", { priority: "high", title: "A task" }),
-    task("normal-z", { deadline: "2026-12-10", title: "Z task" }),
-    task("normal-a", { deadline: "2026-12-20", title: "A task" }),
-    task("done-a", { status: "done", title: "A task" })
+    task("due-today", { deadline: TODAY, priority: "urgent" }),
+    task("overdue-3", { deadline: "2026-11-23" }),
+    task("overdue-1", { deadline: "2026-11-25" }),
+    task("overdue-2", { deadline: "2026-11-24" })
+  ];
+
+  assert.deepEqual(
+    smartSortTasks(tasks, TODAY).map(item => item.id),
+    ["overdue-1", "overdue-2", "overdue-3", "due-today"]
+  );
+});
+
+test("keeps no-deadline tasks after all dated open tasks and completed tasks at the very bottom", () => {
+  const tasks = [
+    task("completed-no-deadline", { status: "done" }),
+    task("urgent-no-deadline", { priority: "urgent" }),
+    task("future", { deadline: "2026-12-05" }),
+    task("completed-dated", { status: "done", deadline: "2026-11-27" })
+  ];
+
+  assert.deepEqual(
+    smartSortTasks(tasks, TODAY).map(item => item.id),
+    ["future", "urgent-no-deadline", "completed-no-deadline", "completed-dated"]
+  );
+});
+
+test("an explicitly selected sort overrides the automatic urgency ordering globally", () => {
+  const tasks = [
+    task("overdue-z", { deadline: "2026-11-20", title: "Zebra" }),
+    task("urgent-a", { priority: "urgent", deadline: "2026-12-20", title: "Apple" }),
+    task("today-m", { deadline: TODAY, title: "Mango" })
   ];
 
   assert.deepEqual(
     smartSortTasks(tasks, TODAY, "title_az").map(item => item.id),
-    ["priority-a", "priority-z", "normal-a", "normal-z", "done-a"]
+    ["urgent-a", "today-m", "overdue-z"]
+  );
+});
+
+test("priority sorting uses Urgent, High, Normal (Medium), Low", () => {
+  const tasks = [
+    task("low", { priority: "low" }),
+    task("normal", { priority: "normal" }),
+    task("high", { priority: "high" }),
+    task("urgent", { priority: "urgent" })
+  ];
+
+  assert.deepEqual(
+    smartSortTasks(tasks, TODAY, "priority_high").map(item => item.id),
+    ["urgent", "high", "normal", "low"]
   );
 });
 
 test("does not mutate the input array", () => {
   const tasks = [
     task("later", { deadline: "2026-12-20" }),
-    task("sooner", { deadline: "2026-12-10" })
+    task("sooner", { deadline: "2026-12-05" })
   ];
   const originalIds = tasks.map(item => item.id);
 
