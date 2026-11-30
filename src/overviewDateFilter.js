@@ -59,3 +59,12 @@ export function getOverviewMetrics(tasks,today) {
   const urgent=open.filter(task=>task.priority==="urgent"||isDueSoon(task,today)).length;
   return {total:tasks.length,open:open.length,completed,urgent,delayed,progress:tasks.length?Math.round(completed/tasks.length*100):0};
 }
+
+
+/** Apply the business Status filter, including Delayed as a deadline-derived state. */
+export function applyBusinessTaskStatusFilter(tasks,status,today) {
+  const source=Array.isArray(tasks)?tasks:[];
+  if(!status)return [...source];
+  if(status==="delayed")return source.filter(task=>isOverdue(task,today));
+  return source.filter(task=>task.status===status);
+}

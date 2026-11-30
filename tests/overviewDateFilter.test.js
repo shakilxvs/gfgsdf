@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyOverviewTaskFilters, filterOverviewTasks, getOverviewMetrics, getOverviewRangeBounds } from "../src/overviewDateFilter.js";
+import { applyBusinessTaskStatusFilter, applyOverviewTaskFilters, filterOverviewTasks, getOverviewMetrics, getOverviewRangeBounds } from "../src/overviewDateFilter.js";
 
 const TODAY="2026-11-28";
 function task(id,{deadline=null,created_date="2026-11-28",status="todo",priority="normal"}={}) { return {id,deadline,created_date,status,priority}; }
@@ -38,4 +38,31 @@ test("cards and progress use the exact task subset",()=>{
   assert.deepEqual(getOverviewMetrics(tasks,TODAY),{total:4,open:3,completed:1,urgent:2,delayed:1,progress:25});
   const onlyDone=applyOverviewTaskFilters(tasks,{status:"completed",priority:"all"},TODAY);
   assert.deepEqual(getOverviewMetrics(onlyDone,TODAY),{total:1,open:0,completed:1,urgent:0,delayed:0,progress:100});
+});
+
+
+test("business Status filter includes Delayed as overdue open tasks only",()=>{
+  const tasks=[
+    task("overdue-todo",{deadline:"2026-11-27",status:"todo"}),
+    task("overdue-progress",{deadline:"2026-11-26",status:"in_progress"}),
+    task("due-today",{deadline:TODAY,status:"todo"}),
+    task("future",{deadline:"2026-11-29",status:"todo"}),
+    task("completed-overdue",{deadline:"2026-11-27",status:"done"})
+  ];
+  assert.deepEqual(
+    applyBusinessTaskStatusFilter(tasks,"delayed",TODAY).map(item=>item.id),
+    ["overdue-todo","overdue-progress"]
+  );
+});
+
+test("business Status filter retains existing status values and all-status behavior",()=>{
+  const tasks=[
+    task("todo",{status:"todo"}),
+    task("progress",{status:"in_progress"}),
+    task("completed",{status:"done"}),
+    task("delayed",{deadline:"2026-11-27",status:"todo"})
+  ];
+  assert.deepEqual(applyBusinessTaskStatusFilter(tasks,"todo",TODAY).map(item=>item.id),["todo","delayed"]);
+  assert.deepEqual(applyBusinessTaskStatusFilter(tasks,"done",TODAY).map(item=>item.id),["completed"]);
+  assert.deepEqual(applyBusinessTaskStatusFilter(tasks,"",TODAY).map(item=>item.id),["todo","progress","completed","delayed"]);
 });
