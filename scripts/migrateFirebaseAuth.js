@@ -137,11 +137,13 @@ async function main() {
     }
 
     const missing = [];
+    const alreadyPresentUsers = [];
     let alreadyPresent = 0;
     for (const user of rows) {
       const existing = await findAuthUser(auth, user.id, user.email);
       if (existing) {
         alreadyPresent += 1;
+        alreadyPresentUsers.push(user);
         continue;
       }
       missing.push({
@@ -166,6 +168,13 @@ async function main() {
         note: "No Firebase accounts or PostgreSQL rows were changed. Use --apply with CONFIRM_FIREBASE_AUTH_MIGRATION=XVSTASK only after reviewing this plan."
       }, null, 2));
       return;
+    }
+
+    for (const user of alreadyPresentUsers) {
+      await auth.updateUser(user.id, {
+        displayName: user.display_name,
+        disabled: user.active === false
+      });
     }
 
     if (missing.length) {
