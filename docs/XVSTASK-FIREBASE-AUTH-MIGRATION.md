@@ -121,7 +121,13 @@ Do not turn on Firebase login before the database profile and all Firebase ident
 7. Test owner/member username login, email login, Google sign-in for each allowed account, password-reset email, team member create/edit/disable/delete, and read/write business boundaries.
 8. Keep the old PostgreSQL password hashes during the initial stabilization period for rollback reference. Once Firebase login is stable, decide whether to remove those legacy hash fields in a separate migration.
 
-The schema migration was tested on a disposable Neon migration branch. The temporary branch was discarded after confirming the role constraint and email index; production schema has not yet been changed by this feature branch.
+The schema migration was tested on a disposable Neon migration branch and then applied to the production Neon database on November 30, 2026. Production verification confirmed:
+- The `users_role_check` constraint now permits `member` and `owner`.
+- The case-insensitive unique email index exists.
+- The existing database still contains 3 member profiles, 7 business assignments, and 0 owner profiles.
+- No user rows, passwords, or business assignments were changed by this schema-only step.
+
+The owner PostgreSQL profile and Firebase Auth accounts are still pending the Admin SDK credential and the one-time import.
 
 ## 9. Rollback and operational boundaries
 
