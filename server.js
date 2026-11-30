@@ -71,6 +71,9 @@ function firebaseAuthIsReady() {
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(helmet({
+  // Firebase Google OAuth uses window.opener to complete its popup handshake.
+  // Keep the page isolated while allowing trusted cross-origin OAuth popups.
+  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
   contentSecurityPolicy: { directives: {
     defaultSrc: ["'self'"],
     scriptSrc: ["'self'", "https://apis.google.com"],
@@ -452,7 +455,7 @@ app.post("/api/auth/password-reset", loginLimiter, async (req, res, next) => {
     }
     res.set("Cache-Control", "no-store").json({
       ok: true,
-      message: "If the account exists, Firebase will send a password reset email."
+      message: "If your account exists, you will receive a password reset email."
     });
   } catch (e) { next(e); }
 });
