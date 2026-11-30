@@ -9,9 +9,9 @@
 
 ## 1. Executive summary: where things stand
 
-Shakil is preparing to move TaskXVS notifications from the existing unofficial WhatsApp Web/Baileys sender to Meta's official WhatsApp Cloud API.
+Shakil is preparing to move XVSTASK notifications from the existing unofficial WhatsApp Web/Baileys sender to Meta's official WhatsApp Cloud API.
 
-The desired route is to connect the **existing TaskXVS sender number that is currently used in the WhatsApp Business App**, using Meta's supported WhatsApp Business App Coexistence / Embedded Signup path if Meta confirms the account and number are eligible.
+The desired route is to connect the **existing XVSTASK sender number that is currently used in the WhatsApp Business App**, using Meta's supported WhatsApp Business App Coexistence / Embedded Signup path if Meta confirms the account and number are eligible.
 
 The user selected **Independent Tech Provider** in Meta's Connect on WhatsApp setup. The current Meta Business Verification flow was completed and submitted using Shlomo C K Group Inc business details and an IRS CP 575 A / SS-4 EIN assignment notice. Meta displayed:
 
@@ -25,10 +25,10 @@ Do not restart verification, change submitted business details, register/unregis
 
 - User wants the official Meta Cloud API and prefers a **direct, self-managed integration**.
 - User does not want to pay an external WhatsApp provider / Solution Partner.
-- User wants to keep using the **same existing TaskXVS sender number in the WhatsApp Business App**, if Meta's Coexistence flow permits it.
+- User wants to keep using the **same existing XVSTASK sender number in the WhatsApp Business App**, if Meta's Coexistence flow permits it.
 - User wants the least complicated supported route and prefers concise, one-step-at-a-time instructions. Do not overwhelm the user with a long checklist when only one next action is needed.
-- User's strongest operational constraint: **do not break the working TaskXVS platform**.
-- Only work in `shakilxvs/gfgsdf`, the dedicated TaskXVS Render service, and the dedicated TaskXVS Neon project described below.
+- User's strongest operational constraint: **do not break the working XVSTASK platform**.
+- Only work in `shakilxvs/gfgsdf`, the dedicated XVSTASK Render service, and the dedicated XVSTASK Neon project described below.
 - **Never modify or inspect the user's other serious Neon project(s), V3PL databases/services, or unrelated projects.**
 - Never reset or delete WhatsApp auth/session keys, trigger a QR relink, register/unregister the production number, or switch notification traffic without an explicit user go-ahead.
 - Do not promise that Meta Cloud API messaging itself is entirely free. The user's no-paid-provider requirement means avoid a paid intermediary; check Meta's current direct messaging pricing before production activation.
@@ -44,7 +44,7 @@ Do not restart verification, change submitted business details, register/unregis
 - Integration type chosen: **Integrate with API**
 - Step 1 test: completed. A Meta test-number message was sent successfully and received.
 - Step 2 Production setup: not complete.
-- Meta webhook Callback URL and Verify token fields were blank in the user's screenshot. TaskXVS has not yet implemented the Meta webhook endpoint.
+- Meta webhook Callback URL and Verify token fields were blank in the user's screenshot. XVSTASK has not yet implemented the Meta webhook endpoint.
 - A production number has **not** been registered through Meta Cloud API.
 - Payment setup for Meta production messaging has not been confirmed.
 
@@ -94,7 +94,7 @@ Meta's upload-type dropdown included "IRS SS-4 (EIN Assignment Letter)" and the 
 
 Shakil previously described Shlomo C K Group as his client. The verification submission is under Shlomo C K Group Inc's portfolio and uses Shlomo's documents.
 
-The conversation has **not conclusively established who legally owns the Task Manager Meta app, the TaskXVS software, and the Tech Provider operation**. Do not assume that because Meta accepted a document for review, Shlomo's business is necessarily the correct entity for every Tech Provider/App Review requirement.
+The conversation has **not conclusively established who legally owns the Task Manager Meta app, the XVSTASK software, and the Tech Provider operation**. Do not assume that because Meta accepted a document for review, Shlomo's business is necessarily the correct entity for every Tech Provider/App Review requirement.
 
 Before proceeding beyond the pending verification:
 1. Establish whether Shlomo C K Group Inc is genuinely the legal entity that owns/operates the Meta app and the Tech Provider service, or whether it is only a client whose WhatsApp number will be connected.
@@ -125,13 +125,15 @@ After the verification review, inspect the System User again:
 
 Do not treat "token generated" as proof that the production Cloud API is ready.
 
-## 5. Existing TaskXVS WhatsApp system — KEEP RUNNING
+## 5. Existing XVSTASK WhatsApp system — KEEP RUNNING
+
+**Production compatibility note:** The product is now branded XVSTASK, but the existing live WhatsApp integration retains its historical infrastructure identifiers: Render service `taskxvs`, Neon project `shakilxvs-taskxvs`, production PostgreSQL database `taskxvs`, roles `taskxvs_app` and `taskxvs_whatsapp_worker`, GitHub workflow filenames and secret names, scheduler header, session cookie, and Cloudinary asset folder. These identifiers are intentionally unchanged. Only the isolated MCP sandbox database was renamed to `xvstask`. No production resource, credential, or record was modified for this rebrand.
 
 The current production WhatsApp sender is working through **Baileys**, an unofficial WhatsApp Web client. It is not Meta's official Cloud API.
 
 ### GitHub workflow
 
-- Workflow: [TaskXVS Free WhatsApp Cloud Worker](../.github/workflows/taskxvs-whatsapp-worker.yml)
+- Workflow: [XVSTASK Free WhatsApp Cloud Worker](../.github/workflows/taskxvs-whatsapp-worker.yml)
 - Worker code: [whatsapp-worker/worker.js](../whatsapp-worker/worker.js)
 - Worker setup notes: [whatsapp-worker/README.md](../whatsapp-worker/README.md)
 - The worker is started with `workflow_dispatch`; it no longer depends on a six-hour or hourly worker cron.
@@ -148,7 +150,7 @@ The current production WhatsApp sender is working through **Baileys**, an unoffi
 Required repository Actions secret name:
 - `TASKXVS_WHATSAPP_DATABASE_URL`
 
-The secret must point to the dedicated TaskXVS database with the `taskxvs_whatsapp_worker` role. Do not print or expose its value.
+The secret must point to the dedicated XVSTASK database with the `taskxvs_whatsapp_worker` role. Do not print or expose its value.
 
 ### Dedicated Neon project
 
@@ -162,7 +164,7 @@ Use only:
 
 The worker's intended database access is restricted to the `whatsapp_gateway` schema. It can process the WhatsApp queue and its auth/session state. It must not be granted access to `public.tasks`, the owner reminder ledger, or unrelated application data. Do not broaden its permissions casually.
 
-The worker reads the scheduler credential from `whatsapp_gateway.scheduler_token` for two authenticated internal TaskXVS endpoints: the hourly owner deadline-reminder sweep and WhatsApp notification-log synchronization. Do not reveal or rotate the credential unless deliberately planned.
+The worker reads the scheduler credential from `whatsapp_gateway.scheduler_token` for two authenticated internal XVSTASK endpoints: the hourly owner deadline-reminder sweep and WhatsApp notification-log synchronization. Do not reveal or rotate the credential unless deliberately planned.
 
 ### Notification-log status synchronization
 
@@ -170,12 +172,12 @@ The worker intentionally has **no UPDATE permission** on `public.whatsapp_notifi
 
 The delivery-status mismatch is now addressed through a durable, least-privilege flow:
 - After a queue item changes state, the worker writes a narrow pending status record to `whatsapp_gateway.notification_log_sync_queue`.
-- The worker sends that record to the authenticated TaskXVS endpoint `POST /api/internal/notifications/whatsapp-status`.
-- TaskXVS validates the existing scheduler token and a strict payload, then updates only the matching `public.whatsapp_notification_logs` row using the application database role.
+- The worker sends that record to the authenticated XVSTASK endpoint `POST /api/internal/notifications/whatsapp-status`.
+- XVSTASK validates the existing scheduler token and a strict payload, then updates only the matching `public.whatsapp_notification_logs` row using the application database role.
 - Transient network/server failures are retried immediately, then retained in the outbox with exponential backoff up to one hour.
 - A newer update cannot be deleted by an older in-flight synchronization, and a sent notification-log row cannot be downgraded to queued/failed.
 
-Only the WhatsApp worker role received SELECT/INSERT/UPDATE/DELETE on the new outbox table in `whatsapp_gateway`. No public-schema privileges were added to the worker. The database migration was tested on a temporary Neon branch before applying to the dedicated TaskXVS project.
+Only the WhatsApp worker role received SELECT/INSERT/UPDATE/DELETE on the new outbox table in `whatsapp_gateway`. No public-schema privileges were added to the worker. The database migration was tested on a temporary Neon branch before applying to the dedicated XVSTASK project.
 
 There were 36 previous outbound queue records whose queue status was `sent` while the linked notification log had been `queued`. Those 36 metadata rows were corrected manually based on the queue's existing sent state; no messages were resent.
 
@@ -183,23 +185,23 @@ There were 36 previous outbound queue records whose queue status was `sent` whil
 
 The sender was recently verified as connected. Do not clear its auth keys or reconnect it unless the user explicitly asks.
 
-The user reported that some messages displayed on one recipient phone but not another, with WhatsApp showing "Waiting for this message. This may take a while." The queue records showed outbound sends with no recorded send error. That recipient-device decryption/synchronization issue was **not conclusively fixed**. Do not promise all recipient-device sync problems can be fixed by the TaskXVS code.
+The user reported that some messages displayed on one recipient phone but not another, with WhatsApp showing "Waiting for this message. This may take a while." The queue records showed outbound sends with no recorded send error. That recipient-device decryption/synchronization issue was **not conclusively fixed**. Do not promise all recipient-device sync problems can be fixed by the XVSTASK code.
 
 ### Message format already deployed
 
-New TaskXVS WhatsApp messages use:
+New XVSTASK WhatsApp messages use:
 - Business name at the top.
 - Event emoji and event label.
 - Task title and description.
 - Status and priority with suitable emojis.
 - Readable deadline date.
 - Blank-line spacing.
-- TaskXVS link.
+- XVSTASK link.
 - No unnecessary "You receive this because you opted in..." footer.
 
 The mobile top-left hamburger/menu sizing and spacing fix was also deployed in the latest production release.
 
-## 6. Existing TaskXVS product behavior to preserve
+## 6. Existing XVSTASK product behavior to preserve
 
 - Owner activity emails go to Shakil's configured owner email only when another authenticated team member performs an activity. Owner's own actions and system-generated actions do not send owner activity emails.
 - Private owner deadline digest reminders are enabled at 7, 2, and 1 days before a task deadline.
@@ -245,7 +247,7 @@ Do not enter a callback URL in Meta until a real HTTPS endpoint is implemented a
 2. Reconfirm legal ownership of the app/provider operation and client authorization (see Section 3).
 3. Verify system user app installation, asset assignment and token permissions (Section 4).
 4. Check the outstanding Tech Provider/App Review requirements.
-5. Only then implement the official Meta Cloud API components in an isolated branch/PR and deploy to the existing TaskXVS Render service.
+5. Only then implement the official Meta Cloud API components in an isolated branch/PR and deploy to the existing XVSTASK Render service.
 6. Use Meta Embedded Signup / Coexistence for the existing WhatsApp Business App number only if Meta confirms the account/number is eligible.
 7. Test sending and webhook delivery with an approved test path before switching any production notifications.
 8. Keep the current Baileys sender available as a rollback until the official integration is proven. Ask the user before changing primary routing or disconnecting the existing number.
@@ -257,7 +259,7 @@ When the user is ready to build, inspect current main before coding and work in 
 1. **Meta credentials/config:** app ID, app secret, verify token, system-user token, WABA ID and phone-number ID stored as protected Render environment variables or an appropriate secret store. Never hard-code values.
 2. **Webhook endpoint:** HTTPS GET challenge verification; POST validation using Meta's app secret and `X-Hub-Signature-256`; request-size/time limits; event logging without logging secrets or message contents.
 3. **Embedded Signup / Coexistence:** confirm current Meta docs and eligibility first; implement the supported OAuth/Embedded Signup flow and server-side token exchange.
-4. **Persistence:** add narrowly scoped tables/fields for provider configuration, WABA/phone identifiers, webhook events and idempotency. Use additive migrations only in the dedicated TaskXVS Neon project.
+4. **Persistence:** add narrowly scoped tables/fields for provider configuration, WABA/phone identifiers, webhook events and idempotency. Use additive migrations only in the dedicated XVSTASK Neon project.
 5. **Message sending:** add a provider abstraction so the existing notification queue can route to Meta Cloud API without removing the current Baileys fallback prematurely.
 6. **Statuses:** record accepted, sent, delivered, read and failed results from webhook events; deduplicate webhook retries.
 7. **Cutover:** explicit owner approval after test messages and status callbacks succeed; do not silently switch or unregister the existing sender.
@@ -275,22 +277,22 @@ Never place any of the following in GitHub:
 - Full private customer phone numbers.
 
 Do not modify:
-- Any Neon project except `blue-forest-29308991` for TaskXVS work.
+- Any Neon project except `blue-forest-29308991` for XVSTASK work.
 - Any V3PL project/service/database.
 - Existing WhatsApp auth state unless explicitly authorized.
 - Business/task/category/team data to facilitate Meta verification.
 
 ## 11. Quick links
 
-- [TaskXVS production](https://task.shakilxvs.com)
+- [XVSTASK production](https://task.shakilxvs.com)
 - [GitHub repository](https://github.com/shakilxvs/gfgsdf)
 - [Task Manager Meta app](https://developers.facebook.com/apps/1615865400569794/)
 - [Meta Business Settings](https://business.facebook.com/latest/settings)
-- [TaskXVS WhatsApp worker workflow](https://github.com/shakilxvs/gfgsdf/actions/workflows/taskxvs-whatsapp-worker.yml)
-- [TaskXVS worker README](../whatsapp-worker/README.md)
+- [XVSTASK WhatsApp worker workflow](https://github.com/shakilxvs/gfgsdf/actions/workflows/taskxvs-whatsapp-worker.yml)
+- [XVSTASK worker README](../whatsapp-worker/README.md)
 
 ---
 
 ## Handover note for the next AI
 
-**Do not start by changing production.** Read this document, inspect current Meta status, verify who legally owns the app/provider business, and then tell Shakil the single next action. The present blocker is Meta's pending business verification review. Existing TaskXVS WhatsApp notifications must continue to work while the official Meta route is prepared.
+**Do not start by changing production.** Read this document, inspect current Meta status, verify who legally owns the app/provider business, and then tell Shakil the single next action. The present blocker is Meta's pending business verification review. Existing XVSTASK WhatsApp notifications must continue to work while the official Meta route is prepared.
