@@ -1173,12 +1173,15 @@ app.get("/api/admin/users", requireAuth, requireOwner, async (_req, res, next) =
         COALESCE(json_agg(json_build_object('business_id',a.business_id,'permission',a.permission))
           FILTER (WHERE a.business_id IS NOT NULL),'[]'::json) AS assignments
       FROM users u LEFT JOIN business_assignments a ON a.user_id=u.id
+      WHERE u.role='member'
       GROUP BY u.id ORDER BY lower(u.username)`);
     res.set("Cache-Control", "no-store").json({ users: result.rows });
   } catch (e) { next(e); }
 });
 app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) => {
   const client = await pool.connect();
+  let firebaseUid = null;
+  let transactionOpen = false;
   try {
     const username = String(req.body?.username || "").trim();
     const displayName = String(req.body?.display_name || username).trim();
@@ -1191,12 +1194,33 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
     if (password.length < 4) return res.status(400).json({ error: "Use a password with at least 4 characters." });
     if (!displayName || displayName.length > 80) return res.status(400).json({ error: "Enter a display name." });
     if (email && !validEmailList(email)) return res.status(400).json({ error: "Enter a valid email address." });
+    if (FIREBASE_AUTH_ENABLED) {
+      if (!firebaseAdminAuth) throw Object.assign(new Error("Firebase Admin SDK is not configured."), { status: 503 });
+      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        return res.status(400).json({ error: "A single valid email address is required for Firebase accounts." });
+      }
+      firebaseUid = crypto.randomUUID();
+      await firebaseAdminAuth.createUser({
+        uid: firebaseUid,
+        email,
+        password,
+        displayName,
+        emailVerified: false,
+        disabled: false
+      });
+    }
     const credentials = newPasswordRecord(password);
     await client.query("BEGIN");
-    const created = await client.query(
-      "INSERT INTO users (username,display_name,email,whatsapp_number,whatsapp_notifications_enabled,password_salt,password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,username,display_name,email,whatsapp_number,whatsapp_notifications_enabled,active",
-      [username,displayName,email,whatsappNumber,whatsappEnabled,credentials.salt,credentials.hash]
-    );
+    transactionOpen = true;
+    const created = firebaseUid
+      ? await client.query(
+          "INSERT INTO users (id,username,display_name,email,whatsapp_number,whatsapp_notifications_enabled,password_salt,password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,username,display_name,email,whatsapp_number,whatsapp_notifications_enabled,active",
+          [firebaseUid,username,displayName,email,whatsappNumber,whatsappEnabled,credentials.salt,credentials.hash]
+        )
+      : await client.query(
+          "INSERT INTO users (username,display_name,email,whatsapp_number,whatsapp_notifications_enabled,password_salt,password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id,username,display_name,email,whatsapp_number,whatsapp_notifications_enabled,active",
+          [username,displayName,email,whatsappNumber,whatsappEnabled,credentials.salt,credentials.hash]
+        );
     for (const assignment of assignments) {
       if (!["read","write"].includes(assignment.permission)) throw Object.assign(new Error("Invalid business permission."),{status:400});
       const restricted=await client.query("SELECT id FROM businesses WHERE id=$1 AND created_by_user_id IS NOT NULL AND created_by_user_id<>$2",[assignment.business_id,created.rows[0].id]);
@@ -1207,11 +1231,15 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
       );
     }
     await client.query("COMMIT");
+    transactionOpen = false;
     res.status(201).json(created.rows[0]);
     recordActivity(req,{event_type:"team_member_created",entity_type:"team_member",entity_id:created.rows[0].id,title:`Created team member ${username}`,details:{username,display_name:displayName,assigned_business_count:assignments.length,assignments:assignments.map(a=>({business_id:a.business_id,permission:a.permission}))}});
   } catch (e) {
-    await client.query("ROLLBACK");
-    if (e.code === "23505") return res.status(409).json({ error: "That username is already in use." });
+    if (transactionOpen) await client.query("ROLLBACK").catch(() => {});
+    if (firebaseUid && firebaseAdminAuth) {
+      await firebaseAdminAuth.deleteUser(firebaseUid).catch(() => {});
+    }
+    if (e.code === "23505") return res.status(409).json({ error: "That username or email is already in use." });
     if (e.code === "23503") return res.status(400).json({ error: "One of the selected businesses does not exist." });
     next(e);
   } finally { client.release(); }
@@ -1220,8 +1248,10 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const existing = await client.query("SELECT id FROM users WHERE id=$1", [req.params.id]);
+    const existing = await client.query("SELECT id,username,display_name,email,active,role FROM users WHERE id=$1", [req.params.id]);
     if (!existing.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "User not found." }); }
+    if (existing.rows[0].role !== "member") { await client.query("ROLLBACK"); return res.status(403).json({ error: "The workspace owner account cannot be edited here." }); }
+    if (FIREBASE_AUTH_ENABLED && !firebaseAdminAuth) throw Object.assign(new Error("Firebase Admin SDK is not configured."), { status: 503 });
     if (req.body?.display_name !== undefined || req.body?.email !== undefined || req.body?.active !== undefined || req.body?.whatsapp_number !== undefined || req.body?.whatsapp_notifications_enabled !== undefined) {
       await client.query(
         `UPDATE users SET
@@ -1262,6 +1292,23 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
       }
     }
     const result=await client.query("SELECT id,username,display_name,email,whatsapp_number,whatsapp_notifications_enabled,active FROM users WHERE id=$1",[req.params.id]);
+    if (FIREBASE_AUTH_ENABLED) {
+      const firebaseUpdates = {};
+      if (req.body?.display_name !== undefined) firebaseUpdates.displayName = String(req.body.display_name || "").trim();
+      if (req.body?.email !== undefined) {
+        const nextEmail = String(req.body.email || "").trim();
+        if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(nextEmail)) {
+          throw Object.assign(new Error("Enter one valid email address for this Firebase account."), { status: 400 });
+        }
+        firebaseUpdates.email = nextEmail;
+        firebaseUpdates.emailVerified = false;
+      }
+      if (typeof req.body?.active === "boolean") firebaseUpdates.disabled = !req.body.active;
+      if (req.body?.password) firebaseUpdates.password = String(req.body.password);
+      if (Object.keys(firebaseUpdates).length) {
+        await firebaseAdminAuth.updateUser(req.params.id, firebaseUpdates);
+      }
+    }
     await client.query("COMMIT");
     res.json(result.rows[0]);
     const eventType=typeof req.body.active==="boolean"?(req.body.active?"team_member_enabled":"team_member_disabled"):"team_member_updated";
@@ -1274,9 +1321,17 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
 });
 app.delete("/api/admin/users/:id", requireAuth, requireOwner, async (req,res,next) => {
   try {
-    const current=await pool.query("SELECT id,username,display_name FROM users WHERE id=$1",[req.params.id]);
+    const current=await pool.query("SELECT id,username,display_name,role FROM users WHERE id=$1",[req.params.id]);
     if(!current.rowCount)return res.status(404).json({error:"User not found."});
+    if(current.rows[0].role!=="member")return res.status(403).json({error:"The workspace owner account cannot be deleted here."});
     await pool.query("DELETE FROM users WHERE id=$1",[req.params.id]);
+    // A Firebase identity without a PostgreSQL workspace profile cannot access XVSTASK.
+    // Remove it after the database row is gone; a failed cleanup is logged for follow-up.
+    if(FIREBASE_AUTH_ENABLED&&firebaseAdminAuth){
+      await firebaseAdminAuth.deleteUser(req.params.id).catch(error=>{
+        console.error("Firebase identity cleanup failed for deleted member:",error.code||"unknown_error");
+      });
+    }
     res.json({ok:true});
     recordActivity(req,{event_type:"team_member_deleted",entity_type:"team_member",entity_id:req.params.id,title:`Deleted team member ${current.rows[0].username}`,details:{display_name:current.rows[0].display_name}});
   } catch(e){next(e);}
