@@ -3,11 +3,11 @@ const retryableStatuses = new Set([408, 425, 429, 500, 502, 503, 504]);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
- * POST a JSON payload to an authenticated TaskXVS internal endpoint.
+ * POST a JSON payload to an authenticated XVSTASK internal endpoint.
  * Retries network failures, timeouts, rate limits, and server errors only.
  * Authentication/validation errors fail immediately so they are visible.
  */
-export async function postTaskXvsInternal({
+export async function postXvstaskInternal({
   baseUrl,
   path,
   token,
@@ -18,8 +18,8 @@ export async function postTaskXvsInternal({
   fetchImpl = globalThis.fetch,
   sleepImpl = wait
 }) {
-  if (!baseUrl || !path) throw new Error("TaskXVS internal endpoint URL is not configured.");
-  if (!token) throw new Error("TaskXVS internal scheduler token is not configured.");
+  if (!baseUrl || !path) throw new Error("XVSTASK internal endpoint URL is not configured.");
+  if (!token) throw new Error("XVSTASK internal scheduler token is not configured.");
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this worker runtime.");
 
   const endpoint = new URL(path, baseUrl.endsWith("/") ? baseUrl : baseUrl + "/").toString();
@@ -44,7 +44,7 @@ export async function postTaskXvsInternal({
 
       const detail = await response.text().catch(() => "");
       lastError = new Error(
-        `TaskXVS internal endpoint returned ${response.status}${detail ? ": " + detail.slice(0, 250) : ""}`
+        `XVSTASK internal endpoint returned ${response.status}${detail ? ": " + detail.slice(0, 250) : ""}`
       );
 
       if (!retryableStatuses.has(response.status)) {
@@ -61,5 +61,5 @@ export async function postTaskXvsInternal({
     }
   }
 
-  throw lastError || new Error("TaskXVS internal request failed.");
+  throw lastError || new Error("XVSTASK internal request failed.");
 }
