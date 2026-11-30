@@ -48,16 +48,16 @@ CREATE INDEX IF NOT EXISTS tasks_status_idx ON tasks (status);
 CREATE INDEX IF NOT EXISTS tasks_created_date_idx ON tasks (created_date);
 CREATE INDEX IF NOT EXISTS tasks_updated_idx ON tasks (updated_at DESC);
 
-CREATE OR REPLACE FUNCTION shlomo_touch_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION xvstask_touch_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN NEW.updated_at = now(); RETURN NEW; END; $$;
 DROP TRIGGER IF EXISTS tasks_touch ON tasks;
-CREATE TRIGGER tasks_touch BEFORE UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION shlomo_touch_updated_at();
+CREATE TRIGGER tasks_touch BEFORE UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION xvstask_touch_updated_at();
 DROP TRIGGER IF EXISTS businesses_touch ON businesses;
-CREATE TRIGGER businesses_touch BEFORE UPDATE ON businesses FOR EACH ROW EXECUTE FUNCTION shlomo_touch_updated_at();
+CREATE TRIGGER businesses_touch BEFORE UPDATE ON businesses FOR EACH ROW EXECUTE FUNCTION xvstask_touch_updated_at();
 DROP TRIGGER IF EXISTS categories_touch ON categories;
-CREATE TRIGGER categories_touch BEFORE UPDATE ON categories FOR EACH ROW EXECUTE FUNCTION shlomo_touch_updated_at();
+CREATE TRIGGER categories_touch BEFORE UPDATE ON categories FOR EACH ROW EXECUTE FUNCTION xvstask_touch_updated_at();
 
-CREATE OR REPLACE FUNCTION shlomo_seed_business_categories() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION xvstask_seed_business_categories() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO categories (business_id,name,icon,color,position) VALUES
   (NEW.id,'Shopify','ShoppingBag','#527966',1),
@@ -76,7 +76,7 @@ BEGIN
   RETURN NEW;
 END; $$;
 DROP TRIGGER IF EXISTS businesses_seed_categories ON businesses;
-CREATE TRIGGER businesses_seed_categories AFTER INSERT ON businesses FOR EACH ROW EXECUTE FUNCTION shlomo_seed_business_categories();
+CREATE TRIGGER businesses_seed_categories AFTER INSERT ON businesses FOR EACH ROW EXECUTE FUNCTION xvstask_seed_business_categories();
 
 INSERT INTO businesses (name,position) VALUES
 ('Pellishoes',1),('Casabella',2),('V3PL',3),('Hug & Home',4)
