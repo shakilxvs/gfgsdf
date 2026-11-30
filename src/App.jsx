@@ -793,6 +793,7 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
   const [sentMessages,setSentMessages]=useState([]);
   const [sentMessagesLoading,setSentMessagesLoading]=useState(true);
   const [sentMessagesError,setSentMessagesError]=useState("");
+  const [selectedSentMessage,setSelectedSentMessage]=useState(null);
   const [timezone,setTimezone]=useState("America/New_York");
   const [clockNow,setClockNow]=useState(()=>new Date());
   const [timezoneSaving,setTimezoneSaving]=useState(false);
@@ -1075,23 +1076,37 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
             ? <p className="whatsapp-history-state">Loading sent messages…</p>
             : sentMessages.length===0
               ? <p className="whatsapp-history-state">No sent messages found yet.</p>
-              : <div className="whatsapp-history-list">
+              : <div className="whatsapp-chat-list" aria-label="Last 10 sent WhatsApp messages">
                   {sentMessages.map(message=>{
                     const sentAt=message.sent_at||message.created_at;
-                    const sentLabel=sentAt
-                      ? new Intl.DateTimeFormat("en-US",{timeZone:timezone,month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(sentAt))
+                    const sentDate=sentAt?new Date(sentAt):null;
+                    const hasValidDate=sentDate&&Number.isFinite(sentDate.getTime());
+                    const sentLabel=hasValidDate
+                      ? new Intl.DateTimeFormat("en-US",{timeZone:timezone,month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(sentDate)
                       : "Sent";
-                    const eventLabel=String(message.event_type||"Notification").replaceAll("_"," ");
-                    return <article className="whatsapp-history-item" key={message.id}>
-                      <div className="whatsapp-history-item-header">
-                        <div className="whatsapp-history-recipient">
-                          <strong>{message.recipient_number}</strong>
-                          <span>{[message.business_name,eventLabel].filter(Boolean).join(" · ")}</span>
-                        </div>
-                        <time dateTime={sentAt||undefined}>{sentLabel}</time>
-                      </div>
-                      <pre>{message.message_body||"Message preview unavailable."}</pre>
-                    </article>;
+                    const recipientName=message.recipient_name||message.recipient_number||"WhatsApp contact";
+                    const eventLabel=String(message.event_type||"Notification").replaceAll("_"," ").replace(/^./,letter=>letter.toUpperCase());
+                    const preview=String(message.message_body||"Message preview unavailable.").replace(/\s+/g," ").trim();
+                    return <button
+                      className="whatsapp-chat-row"
+                      key={message.id}
+                      type="button"
+                      onClick={()=>setSelectedSentMessage(message)}
+                      aria-label={`Open sent message to ${recipientName}`}
+                    >
+                      <span className="whatsapp-chat-avatar"><UserRound size={19}/></span>
+                      <span className="whatsapp-chat-content">
+                        <span className="whatsapp-chat-topline">
+                          <strong>{recipientName}</strong>
+                          <time dateTime={sentAt||undefined}>{sentLabel}</time>
+                        </span>
+                        <span className="whatsapp-chat-preview">
+                          <span>{preview}</span>
+                          <CheckCheck size={14} aria-label="Sent"/>
+                        </span>
+                        <span className="whatsapp-chat-meta">{[message.business_name,eventLabel].filter(Boolean).join(" · ")||message.recipient_number}</span>
+                      </span>
+                    </button>;
                   })}
                 </div>}
       </div>
@@ -1104,6 +1119,33 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
       <div className="whatsapp-cloud-warning"><ShieldCheck size={17}/><p>This connection uses an unofficial WhatsApp Web protocol, not Meta's official API. WhatsApp may restrict the sender account. Use only your dedicated sender number and send notifications only to people who have opted in. Avoid bulk or unsolicited messaging.</p></div>
       </div>
     </div>
+          {selectedSentMessage&&(()=>{
+        const message=selectedSentMessage;
+        const sentAt=message.sent_at||message.created_at;
+        const sentDate=sentAt?new Date(sentAt):null;
+        const hasValidDate=sentDate&&Number.isFinite(sentDate.getTime());
+        const dateTimeLabel=hasValidDate
+          ? new Intl.DateTimeFormat("en-US",{timeZone:timezone,weekday:"short",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(sentDate)
+          : "Sent";
+        const eventLabel=String(message.event_type||"Notification").replaceAll("_"," ").replace(/^./,letter=>letter.toUpperCase());
+        return <Modal
+          title={message.recipient_name||message.recipient_number||"WhatsApp message"}
+          subtitle={[message.recipient_number,message.business_name,eventLabel].filter(Boolean).join(" · ")}
+          onClose={()=>setSelectedSentMessage(null)}
+        >
+          <div className="whatsapp-message-detail">
+            <div className="whatsapp-message-date"><span>{dateTimeLabel}</span></div>
+            <div className="whatsapp-message-bubble">
+              <p>{message.message_body||"Message body unavailable."}</p>
+              <span className="whatsapp-message-receipt">Sent <CheckCheck size={14}/></span>
+            </div>
+            <div className="whatsapp-message-detail-footer">
+              <ShieldCheck size={15}/>
+              <span>Sent successfully by the XVSTASK WhatsApp worker.</span>
+            </div>
+          </div>
+        </Modal>;
+      })()}
   </Modal>;
 }
 
