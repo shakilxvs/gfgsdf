@@ -20,11 +20,11 @@ function bucketFor(task, today) {
   // Every overdue open task comes first. The closest overdue date leads.
   if (days !== null && days < 0) return 0;
 
-  // Tasks due today are grouped by priority: Urgent, High, Normal (Medium), Low.
+  // Tasks due today are grouped by priority: Urgent, High, Normal, Low.
   if (days === 0) return 1;
 
   // Future tasks with a deliberate priority come before ordinary dated work.
-  // Normal is the app's existing Medium-level default priority.
+  // Normal is the app's existing Normal priority.
   if (days !== null && days > 0 && task?.priority !== "low") return 2;
 
   // Remaining dated tasks are sorted by their nearest upcoming deadline.
@@ -65,8 +65,8 @@ function compareManual(a, b, sortMode) {
 /**
  * Default ordering used across workspace lists, business lists and search:
  * 1. Overdue open tasks, closest overdue date first.
- * 2. Tasks due today, Urgent > High > Normal (Medium) > Low.
- * 3. Future Urgent > High > Normal (Medium) tasks, then nearest deadline.
+ * 2. Tasks due today, Urgent > High > Normal > Low.
+ * 3. Future Urgent > High > Normal tasks, then nearest deadline.
  * 4. Remaining dated tasks, nearest deadline first.
  * 5. Tasks without a deadline.
  * 6. Completed tasks.
@@ -105,7 +105,7 @@ export function smartSortTasks(tasks, today, sortMode = "deadline") {
       }
 
       if (left.bucket === 1) {
-        // Due today: Urgent, High, Normal (Medium), then Low.
+        // Due today: Urgent, High, Normal, then Low.
         return priorityRank(a) - priorityRank(b) || left.index - right.index;
       }
 
