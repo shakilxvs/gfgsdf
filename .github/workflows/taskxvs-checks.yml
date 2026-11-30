@@ -39,8 +39,12 @@ jobs:
       - name: Build TaskXVS frontend
         run: npm run build
 
-      - name: Check backend syntax
-        run: node --check server.js
+      - name: Check backend and Firebase migration syntax
+        run: |
+          node --check server.js
+          node --check scripts/migrateFirebaseAuth.js
+          node --check src/firebaseConfig.js
+          node --check src/firebaseClient.js
 
       - name: Install WhatsApp worker dependencies
         run: npm install --prefix whatsapp-worker --no-audit --no-fund
