@@ -403,7 +403,7 @@ function TaskStatusControl({value, delayed=false, onChange}) {
     setOpen(true);
   }
 
-  return <>
+  return <div className="task-status-control">
     <button ref={triggerRef} type="button"
       className={`task-status-trigger task-status-${status.tone} ${open?"is-open":""}`}
       onClick={toggleMenu} aria-haspopup="menu" aria-expanded={open}
@@ -438,7 +438,7 @@ function TaskStatusControl({value, delayed=false, onChange}) {
       </div>,
       document.body
     )}
-  </>;
+  </div>;
 }
 
 function TaskCard({task, category, business, today, onEdit, onDelete, onStatus, onView, canWrite=true}) {
@@ -1361,7 +1361,7 @@ function TaskDetails({task,business,category,today,canWrite,onClose,onEdit,onCom
           </section>}
           {task.notes&&<section className="task-detail-section"><h3>Task notes</h3><p>{task.notes}</p></section>}
           {task.completion_note&&<section className="task-detail-section task-detail-completion"><h3><CheckCheck size={15}/> Completion note</h3><p>{task.completion_note}</p></section>}
-          <div className="task-detail-actions"><Button variant="ghost" onClick={onClose}>Close</Button>{canWrite&&<><Button variant="secondary" onClick={onEdit}><Pencil size={15}/> Edit task</Button>{task.status!=="done"&&<Button onClick={onComplete}><Check size={15}/> Mark as done</Button>}</>}</div>
+          <div className="task-detail-actions"><Button variant="ghost" onClick={onClose}>Close</Button>{canWrite&&<><Button variant="secondary" onClick={onEdit}><Pencil size={15}/> Edit task</Button>{task.status!=="done"&&<Button onClick={onComplete}><Check size={15}/> Mark as completed</Button>}</>}</div>
         </div>}
   </Modal>;
 }
@@ -1893,7 +1893,7 @@ function App() {
               {activeCanWrite&&<Button onClick={openNewTask}><Plus size={16}/> Add task</Button>}
             </div>
           </div>
-          <div className="progress-panel business-progress-panel"><div className="progress-heading"><strong>Progress</strong><span>{progressFor(active).percent}% · {progressFor(active).done}/{progressFor(active).total} done</span></div><div className="progress-track"><i style={{width:progressFor(active).percent+"%"}}/></div></div>
+          <div className="progress-panel business-progress-panel"><div className="progress-heading"><strong>Progress</strong><span>{progressFor(active).percent}% · {progressFor(active).done}/{progressFor(active).total} completed</span></div><div className="progress-track"><i style={{width:progressFor(active).percent+"%"}}/></div></div>
           <div className="business-stats"><MiniStat label="Open" value={tasks.filter(t=>t.business_id===active&&isOpen(t)).length}/><MiniStat label="Urgent" value={tasks.filter(t=>t.business_id===active&&(isDueSoon(t,today)||(isOpen(t)&&t.priority==="urgent"))).length}/><MiniStat label="Delayed" value={tasks.filter(t=>t.business_id===active&&isOverdue(t,today)).length}/><MiniStat label="Completed" value={tasks.filter(t=>t.business_id===active&&t.status==="done").length}/></div>
           {filtersOpen&&activeCanWrite&&<div className="filters-panel">
             <div className="filters-title"><div><SlidersHorizontal size={16}/><strong>Filter tasks</strong></div><button onClick={clearFilters}>Clear all</button></div>
