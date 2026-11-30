@@ -1,14 +1,14 @@
-# TaskXVS WhatsApp worker
+# XVSTASK WhatsApp worker
 
 This worker runs on standard GitHub-hosted runners. It uses scheduled runner sessions rather than a paid VPS or a phone that must stay online.
 
 ## Dedicated Neon database
 
-The worker uses the existing `taskxvs` database in the dedicated `shakilxvs-taskxvs` Neon project.
+The worker uses the existing production database `taskxvs` in the dedicated `shakilxvs-taskxvs` Neon project. This legacy database name is retained for live compatibility; the isolated MCP sandbox database is named `xvstask`.
 
 Its PostgreSQL role is `taskxvs_whatsapp_worker`. Its intended read/write permissions are limited to the `whatsapp_gateway` schema. Do not give it access to application task tables in the `public` schema.
 
-The schema is defined in `whatsapp-worker/schema.sql`. The application role is `taskxvs_app`. Do not use the old `shlomo_tasks` database or `shlomo_app` role.
+The schema is defined in `whatsapp-worker/schema.sql`. The application role is `taskxvs_app`. Do not use the retired legacy database or retired application role.
 
 ## GitHub Actions secret
 
@@ -48,7 +48,7 @@ See [the Meta Cloud API handover](../docs/META-WHATSAPP-CLOUD-API-HANDOVER.md) f
 
 The sender phone is used to pair the linked device through WhatsApp **Linked devices → Link a device**. A linked session may need to be re-established if WhatsApp logs it out.
 
-If the phone unlinks the device or Baileys reports a connection conflict (440), the worker stops instead of looping with invalid or competing credentials. The TaskXVS owner Settings includes a **Reconnect WhatsApp** action that clears the saved WhatsApp auth state. Use it only when the owner explicitly authorizes a reset, because it requires a fresh QR pairing.
+If the phone unlinks the device or Baileys reports a connection conflict (440), the worker stops instead of looping with invalid or competing credentials. The XVSTASK owner Settings includes a **Reconnect WhatsApp** action that clears the saved WhatsApp auth state. Use it only when the owner explicitly authorizes a reset, because it requires a fresh QR pairing.
 
 Do not start another worker run while an earlier run is active.
 
@@ -56,12 +56,12 @@ Do not start another worker run while an earlier run is active.
 
 The worker does not have write permission on `public.whatsapp_notification_logs`, and that restriction is intentional.
 
-After each outbound queue status change, the worker records a small pending update in `whatsapp_gateway.notification_log_sync_queue`. It then sends the update to the authenticated TaskXVS internal endpoint:
+After each outbound queue status change, the worker records a small pending update in `whatsapp_gateway.notification_log_sync_queue`. It then sends the update to the authenticated XVSTASK internal endpoint:
 
 `POST /api/internal/notifications/whatsapp-status`
 
-The TaskXVS application validates the scheduler token and the narrow payload, then updates only the specified WhatsApp notification-log row using its application database role. It cannot be used to change tasks, businesses, recipients, or message content.
+The XVSTASK application validates the scheduler token and the narrow payload, then updates only the specified WhatsApp notification-log row using its application database role. It cannot be used to change tasks, businesses, recipients, or message content.
 
-Pending updates survive worker restarts. Transient network/server errors are retried, then rescheduled with exponential backoff up to one hour. A newer pending status replaces an older unsent status, and a sent log cannot be downgraded by a later queued/failed update. The worker deletes the outbox row only after the TaskXVS endpoint confirms synchronization.
+Pending updates survive worker restarts. Transient network/server errors are retried, then rescheduled with exponential backoff up to one hour. A newer pending status replaces an older unsent status, and a sent log cannot be downgraded by a later queued/failed update. The worker deletes the outbox row only after the XVSTASK endpoint confirms synchronization.
 
 The worker role still has no access to `public.tasks` or `public.owner_reminder_email_runs`. Do not grant it broad access to the `public` schema.
