@@ -1,4 +1,4 @@
-name: TaskXVS MCP checks
+name: XVSTASK MCP checks
 
 on:
   push:
