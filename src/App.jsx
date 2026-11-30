@@ -225,7 +225,7 @@ function ConfirmDialog({config,onCancel,onConfirm}) {
 }
 
 
-function Login({onLogin,onGoogleLogin,onPasswordReset}) {
+function Login({onLogin,onGoogleLogin,onPasswordReset,firebaseAuthEnabled=false}) {
   const [username,setUsername]=useState("");
   const [password,setPassword]=useState("");
   const [show,setShow]=useState(false);
@@ -291,21 +291,27 @@ function Login({onLogin,onGoogleLogin,onPasswordReset}) {
       <div className="login-brand"><div className="login-mark"><ListChecks size={22} strokeWidth={2.4}/></div><div className="login-wordmark">XVSTASK</div></div>
       <div className="login-copy"><h1>Welcome back.</h1><p>One workspace for all your businesses.</p></div>
       <form onSubmit={submit} className="login-form">
-        <label className="field"><span>Username or email</span><div className="input-with-icon"><BriefcaseBusiness size={16}/><input value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required /></div></label>
+        <label className="field"><span>{firebaseAuthEnabled?"Username or email":"Login ID"}</span><div className="input-with-icon"><BriefcaseBusiness size={16}/><input value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required /></div></label>
         <label className="field"><span>Password</span><div className="input-with-icon"><Lock size={15}/><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" minLength={4} required/><button type="button" className="reveal-button" onClick={()=>setShow(v=>!v)} aria-label={show?"Hide password":"Show password"}><Eye size={16}/></button></div></label>
         {error && <div className="login-error" role="alert"><AlertCircle size={15}/>{error}</div>}
         {resetMessage&&<div className="login-reset-message" role="status"><MailCheck size={15}/>{resetMessage}</div>}
         <Button className="login-submit" disabled={busy||googleBusy}>{busy?"Signing in…":<>Sign in <ArrowUpRight size={16}/></>}</Button>
-        <div className="login-help-row">
-          <button type="button" onClick={resetPassword} disabled={resetBusy||googleBusy}>{resetBusy?"Sending reset email…":"Forgot password?"}</button>
-          <a href="https://shakilxvs.com/contact" target="_blank" rel="noreferrer">Contact @shakilxvs</a>
-        </div>
+        {firebaseAuthEnabled
+          ? <div className="login-help-row">
+              <button type="button" onClick={resetPassword} disabled={resetBusy||googleBusy}>{resetBusy?"Sending reset email…":"Forgot password?"}</button>
+              <a href="https://shakilxvs.com/contact" target="_blank" rel="noreferrer">Contact @shakilxvs</a>
+            </div>
+          : <div className="login-help-row">
+              <a href="https://shakilxvs.com/contact" target="_blank" rel="noreferrer">Don't know your password? Contact @shakilxvs</a>
+            </div>}
       </form>
-      <div className="login-divider"><span>OR</span></div>
-      <button type="button" className="login-google" onClick={continueWithGoogle} disabled={googleBusy||busy}>
-        <span className="login-google-mark">G</span>
-        {googleBusy?"Connecting…":"Continue with Google"}
-      </button>
+      {firebaseAuthEnabled&&<>
+        <div className="login-divider"><span>OR</span></div>
+        <button type="button" className="login-google" onClick={continueWithGoogle} disabled={googleBusy||busy}>
+          <span className="login-google-mark">G</span>
+          {googleBusy?"Connecting…":"Continue with Google"}
+        </button>
+      </>}
       <div className="login-foot"><span className="secure-dot"/> Secure workspace</div>
     </div>
     <div className="login-aside"><div className="aside-art"><div className="art-card art-card-one"><div className="art-label">TODAY'S FOCUS</div><div className="art-line long"/><div className="art-line medium"/><div className="art-row"><span/><span/><span/></div></div><div className="art-card art-card-two"><div className="art-check"><Check size={15}/></div><div className="art-line medium"/><div className="art-line short"/></div><div className="art-circle"/></div><div className="aside-note"><span>FOCUS BETTER.</span><span>MOVE WITH CLARITY.</span></div></div>
@@ -1330,7 +1336,10 @@ function App() {
     } finally {setLoading(false);}
   }
   useEffect(()=>{
-    api("/api/auth/session").then(async s=>{if(s.authenticated){setAuthenticated(true);setSessionUser(s.user||null);await refresh();}}).catch(()=>{}).finally(()=>setChecking(false));
+    Promise.all([
+      api("/api/auth/config").then(config=>setFirebaseAuthEnabled(Boolean(config.firebaseAuthEnabled))).catch(()=>{}),
+      api("/api/auth/session").then(async s=>{if(s.authenticated){setAuthenticated(true);setSessionUser(s.user||null);await refresh();}}).catch(()=>{})
+    ]).finally(()=>setChecking(false));
   },[]);
   useEffect(()=>{
     try{
@@ -1634,7 +1643,7 @@ function App() {
   const headerSub=search.trim()?"Across your assigned businesses":active==="overview"?"Your workspace":selectedBusiness?.name||"Business";
 
   if(checking)return <div className="boot-screen"><div className="boot-mark">S</div><span>Preparing your workspace…</span></div>;
-  if(!authenticated)return <Login onLogin={login} onGoogleLogin={googleLogin} onPasswordReset={sendPasswordReset}/>;
+  if(!authenticated)return <Login onLogin={login} onGoogleLogin={googleLogin} onPasswordReset={sendPasswordReset} firebaseAuthEnabled={firebaseAuthEnabled}/>;
   return <div className={`app-frame ${sidebarCollapsed?"app-collapsed":""}`}>
     <aside className={`sidebar ${mobileNav?"sidebar-open":""} ${sidebarCollapsed?"sidebar-collapsed":""}`}>
       <div className="sidebar-brand-row"><Brand collapsed={sidebarCollapsed} onClick={()=>setSidebarCollapsed(v=>!v)}/></div>
