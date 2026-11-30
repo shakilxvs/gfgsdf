@@ -1,4 +1,4 @@
-const PRIORITY_ORDER = { urgent: 0, high: 1, low: 2, normal: 3 };
+const PRIORITY_ORDER = { urgent: 0, high: 1, normal: 2, low: 3 };
 
 function deadlineDays(task, today) {
   if (!task?.deadline || !today) return null;
@@ -13,22 +13,25 @@ function priorityRank(task) {
 }
 
 function bucketFor(task, today) {
-  // Completed tasks are pinned to the bottom, regardless of deadline or priority.
-  if (task?.status === "done") return 4;
+  if (task?.status === "done") return 5;
 
   const days = deadlineDays(task, today);
 
-  // Overdue tasks and tasks due within the next two calendar days take precedence
-  // over every priority level.
-  if (days !== null && days <= 2) return 0;
+  // Every overdue open task comes first. The closest overdue date leads.
+  if (days !== null && days < 0) return 0;
 
-  // A deliberately assigned priority (anything other than the Normal default)
-  // takes precedence over the regular deadline ordering.
-  if (task?.priority && task.priority !== "normal") return 1;
+  // Tasks due today are grouped by priority: Urgent, High, Normal (Medium), Low.
+  if (days === 0) return 1;
 
-  // Remaining dated work is sorted separately from tasks without a deadline.
-  if (task?.deadline) return 2;
-  return 3;
+  // Future tasks with a deliberate priority come before ordinary dated work.
+  // Normal is the app's existing Medium-level default priority.
+  if (days !== null && days > 0 && task?.priority !== "low") return 2;
+
+  // Remaining dated tasks are sorted by their nearest upcoming deadline.
+  if (days !== null) return 3;
+
+  // No-deadline work stays after every dated task, regardless of priority.
+  return 4;
 }
 
 function compareText(a, b) {
@@ -60,21 +63,34 @@ function compareManual(a, b, sortMode) {
 }
 
 /**
- * Sort tasks using the workspace's automatic urgency rules.
+ * Default ordering used across workspace lists, business lists and search:
+ * 1. Overdue open tasks, closest overdue date first.
+ * 2. Tasks due today, Urgent > High > Normal (Medium) > Low.
+ * 3. Future Urgent > High > Normal (Medium) tasks, then nearest deadline.
+ * 4. Remaining dated tasks, nearest deadline first.
+ * 5. Tasks without a deadline.
+ * 6. Completed tasks.
  *
- * 1. Overdue / due within two days, ordered by nearest deadline.
- * 2. Explicitly prioritized tasks, ordered by priority (deadline ignored).
- * 3. Other dated unfinished tasks, furthest deadline first by default.
- * 4. Unfinished tasks without a deadline.
- * 5. Completed tasks.
- *
- * Existing manual sort choices remain available within each compatible group;
- * they never move a task across these groups or put completed work above open work.
+ * An explicitly selected sort mode replaces the automatic ordering globally.
+ * Filtering only narrows the dataset; the default order remains consistent.
  * The input array is never mutated.
  */
 export function smartSortTasks(tasks, today, sortMode = "deadline") {
-  return (Array.isArray(tasks) ? tasks : [])
-    .map((task, index) => ({ task, index, bucket: bucketFor(task, today) }))
+  const source = Array.isArray(tasks) ? tasks : [];
+  const indexed = source.map((task, index) => ({ task, index }));
+
+  // A non-default sort is an explicit user choice, so honor it across the
+  // entire filtered result instead of retaining automatic urgency buckets.
+  if (sortMode && sortMode !== "deadline") {
+    return indexed
+      .sort((left, right) =>
+        compareManual(left.task, right.task, sortMode) || left.index - right.index
+      )
+      .map(item => item.task);
+  }
+
+  return indexed
+    .map(item => ({ ...item, bucket: bucketFor(item.task, today) }))
     .sort((left, right) => {
       if (left.bucket !== right.bucket) return left.bucket - right.bucket;
 
@@ -82,36 +98,30 @@ export function smartSortTasks(tasks, today, sortMode = "deadline") {
       const b = right.task;
 
       if (left.bucket === 0) {
-        // Deadline wins over priority in the two-day / overdue window.
-        return compareText(a.deadline, b.deadline) || left.index - right.index;
+        // Most recently overdue comes first, then higher priority.
+        return compareText(b.deadline, a.deadline)
+          || priorityRank(a) - priorityRank(b)
+          || left.index - right.index;
       }
 
       if (left.bucket === 1) {
-        // Priority wins over deadline for explicitly prioritized tasks.
-        const prioritySort = compareManual(a, b, sortMode === "priority_low" ? "priority_low" : "priority_high");
-        if (prioritySort) return prioritySort;
-        const secondarySort = sortMode === "deadline" || sortMode === "deadline_latest"
-          ? 0
-          : compareManual(a, b, sortMode);
-        return secondarySort || left.index - right.index;
+        // Due today: Urgent, High, Normal (Medium), then Low.
+        return priorityRank(a) - priorityRank(b) || left.index - right.index;
       }
 
-      if (left.bucket === 2 && (sortMode === "deadline" || sortMode === "deadline_latest")) {
-        // The default regular-task order is furthest deadline first.
-        return compareText(b.deadline, a.deadline) || left.index - right.index;
+      if (left.bucket === 2) {
+        // Future prioritized work: priority first, then nearest date.
+        return priorityRank(a) - priorityRank(b)
+          || compareText(a.deadline, b.deadline)
+          || left.index - right.index;
       }
 
-      if (left.bucket === 3 && (sortMode === "deadline" || sortMode === "deadline_latest")) {
-        // No-deadline work stays after dated work; show the most recently updated first.
-        return compareText(b.updated_at, a.updated_at) || left.index - right.index;
+      if (left.bucket === 3) {
+        return compareText(a.deadline, b.deadline) || left.index - right.index;
       }
 
-      if (left.bucket === 4 && (sortMode === "deadline" || sortMode === "deadline_latest")) {
-        // Completed tasks remain at the bottom; most recently updated appears first.
-        return compareText(b.updated_at, a.updated_at) || left.index - right.index;
-      }
-
-      return compareManual(a, b, sortMode) || left.index - right.index;
+      // No-deadline and completed groups retain a predictable recent-update order.
+      return compareText(b.updated_at, a.updated_at) || left.index - right.index;
     })
     .map(item => item.task);
 }
