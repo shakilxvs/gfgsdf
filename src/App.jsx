@@ -596,7 +596,7 @@ function BusinessManager({businesses,emailConfigured,isOwner,currentUserId,onClo
   </Modal>;
 }
 
-function UserManager({users,businesses,onClose,onSave,onDelete,onToggle}) {
+function UserManager({users,businesses,onClose,onSave,onDelete,onToggle,firebaseAuthEnabled=false}) {
   const [editing,setEditing]=useState(null);
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
@@ -637,7 +637,8 @@ function UserManager({users,businesses,onClose,onSave,onDelete,onToggle}) {
         <label className="field"><span>Display name</span><input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} required/></label>
         <label className="field"><span>Email address</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label>
         <label className="field"><span>WhatsApp number</span><input type="tel" inputMode="tel" value={whatsappNumber} onChange={e=>setWhatsappNumber(e.target.value)} placeholder="+8801XXXXXXXXX"/></label>
-        <label className="field"><span>{editing?"New password (minimum 6 characters, leave blank to keep current)":"Password (minimum 6 characters)"}</span><input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={6} required={!editing} autoComplete="new-password"/></label>
+        {(!firebaseAuthEnabled||!editing)&&<label className="field"><span>{editing?"New password (minimum 6 characters, leave blank to keep current)":"Password (minimum 6 characters)"}</span><input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={6} required={!editing} autoComplete="new-password"/></label>}
+        {firebaseAuthEnabled&&editing&&<p className="form-hint">Passwords are managed by Firebase. The member can use Forgot password on the login page to create a new password.</p>}
       </div>
       <label className="inline-check"><input type="checkbox" checked={whatsappEnabled} onChange={e=>setWhatsappEnabled(e.target.checked)}/> Member has opted in to WhatsApp notifications</label>
       <p className="form-hint">Use international format with country code, for example +8801XXXXXXXXX. Only enable notifications when the member has agreed to receive them.</p>
@@ -1278,6 +1279,7 @@ function App() {
   const [sessionUser,setSessionUser]=useState(null);
   const [users,setUsers]=useState([]);
   const [emailConfigured,setEmailConfigured]=useState(false);
+  const [firebaseAuthEnabled,setFirebaseAuthEnabled]=useState(false);
   const [accountDetails,setAccountDetails]=useState(null);
   const [accountOpen,setAccountOpen]=useState(false);
   const [active,setActive]=useState(()=>{
@@ -1323,7 +1325,7 @@ function App() {
     setLoading(true);
     try {
       const result=await api("/api/bootstrap");
-      setBusinesses(result.businesses||[]);setCategories(result.categories||[]);setTasks(result.tasks||[]);setSessionUser(result.user||null);setEmailConfigured(Boolean(result.emailConfigured));
+      setBusinesses(result.businesses||[]);setCategories(result.categories||[]);setTasks(result.tasks||[]);setSessionUser(result.user||null);setEmailConfigured(Boolean(result.emailConfigured));setFirebaseAuthEnabled(Boolean(result.firebaseAuthEnabled));
       if(result.user?.role==="owner"){const [u,a]=await Promise.all([api("/api/admin/users"),api("/api/admin/activity?limit=60")]);setUsers(u.users||[]);setActivityItems(a.events||[]);}else{setUsers([]);setActivityItems([]);}
     } finally {setLoading(false);}
   }
@@ -1782,7 +1784,7 @@ function App() {
     {modal==="task"&&<TaskForm task={editingTask} businesses={writableBusinesses} categories={categories} defaultBusiness={active==="overview"?writableBusinesses[0]?.id:active} onClose={()=>setModal(null)} onSave={values=>editingTask?updateTask(editingTask,values):addTask(values)} onUpdate={updateTask} onAttachmentUpdate={updateTaskAttachmentState} requestConfirmation={requestConfirmation}/>}
     {modal==="categories"&&selectedBusiness&&activeCanWrite&&<CategoryManager business={selectedBusiness} categories={categories} onClose={()=>setModal(null)} onAdd={addCategory} onEdit={editCategory} onDelete={deleteCategory}/>}
     {modal==="businesses"&&canCreateBusiness&&<BusinessManager businesses={businesses} emailConfigured={emailConfigured} isOwner={isOwner} currentUserId={sessionUser?.id} onClose={()=>setModal(null)} onAdd={addBusiness} onRename={renameBusiness} onArchive={archiveBusiness} onDelete={deleteBusiness}/>}
-    {modal==="users"&&isOwner&&<UserManager users={users} businesses={businesses} onClose={()=>{setModal(null);setSettingsOpen(true);}} onSave={saveUser} onDelete={deleteUser} onToggle={toggleUser}/>}
+    {modal==="users"&&isOwner&&<UserManager users={users} businesses={businesses} firebaseAuthEnabled={firebaseAuthEnabled} onClose={()=>{setModal(null);setSettingsOpen(true);}} onSave={saveUser} onDelete={deleteUser} onToggle={toggleUser}/>}
     {viewingTask&&<TaskDetails task={tasks.find(t=>t.id===viewingTask.id)||viewingTask} business={businesses.find(b=>b.id===viewingTask.business_id)} category={categories.find(c=>c.id===viewingTask.category_id)} today={today} canWrite={canWriteBusiness(viewingTask.business_id)} onClose={()=>setViewingTask(null)} onEdit={()=>{setEditingTask(tasks.find(t=>t.id===viewingTask.id)||viewingTask);setViewingTask(null);setModal("task");}} onComplete={()=>requestStatusChange(tasks.find(t=>t.id===viewingTask.id)||viewingTask,"done")}/>}
     {completingTask&&<CompleteTaskDialog task={completingTask} status={requestedStatus} note={completionNote} setNote={setCompletionNote} onCancel={()=>{setCompletingTask(null);setCompletionNote("");}} onConfirm={confirmCompletion} busy={completionBusy}/>}
     {activityOpen&&isOwner&&<ActivityFeed items={activityItems} onClose={()=>setActivityOpen(false)}/>}
