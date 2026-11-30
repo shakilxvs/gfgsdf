@@ -298,12 +298,22 @@ async function issueFirebaseSessionFromDecodedToken(decodedToken, res) {
   if (!decodedToken?.uid || !decodedToken?.email) {
     return { error: "The Firebase identity is missing an email address." };
   }
-  const result = await pool.query(
-    "SELECT id,username,display_name,email,role,active,token_version FROM public.users WHERE id=$1 AND lower(email)=lower($2) LIMIT 1",
-    [decodedToken.uid, decodedToken.email]
+  const identity = await pool.query(
+    "SELECT id,username,display_name,email,role,active,token_version FROM public.users WHERE id=$1 LIMIT 1",
+    [decodedToken.uid]
   );
-  const user = result.rows[0];
-  if (!user || !user.active) return { error: "This account is not authorized for XVSTASK." };
+  const user = identity.rows[0];
+  if (!user) {
+    // Google popup sign-in can create a Firebase identity before XVSTASK has
+    // accepted it. Remove that unapproved identity so it cannot accumulate.
+    await firebaseAdminAuth.deleteUser(decodedToken.uid).catch(error => {
+      console.error("Rejected Firebase identity cleanup failed:", error.code || "unknown_error");
+    });
+    return { error: "This account is not authorized for XVSTASK." };
+  }
+  if (!user.active || user.email?.toLowerCase() !== decodedToken.email.toLowerCase()) {
+    return { error: "This account is not authorized for XVSTASK." };
+  }
   setSessionCookie(res, makeSession({
     kind: "firebase",
     uid: user.id,
@@ -1191,7 +1201,10 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
     const password = String(req.body?.password || "");
     const assignments = Array.isArray(req.body?.assignments) ? req.body.assignments : [];
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username)) return res.status(400).json({ error: "Username must be 3–40 characters using letters, numbers, dots, underscores or hyphens." });
-    if (password.length < 4) return res.status(400).json({ error: "Use a password with at least 4 characters." });
+    const minimumPasswordLength = FIREBASE_AUTH_ENABLED ? 6 : 4;
+    if (password.length < minimumPasswordLength) {
+      return res.status(400).json({ error: `Use a password with at least ${minimumPasswordLength} characters.` });
+    }
     if (!displayName || displayName.length > 80) return res.status(400).json({ error: "Enter a display name." });
     if (email && !validEmailList(email)) return res.status(400).json({ error: "Enter a valid email address." });
     if (FIREBASE_AUTH_ENABLED) {
@@ -1199,6 +1212,11 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
       if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
         return res.status(400).json({ error: "A single valid email address is required for Firebase accounts." });
       }
+      const duplicateEmail = await client.query(
+        "SELECT 1 FROM public.users WHERE lower(email)=lower($1) LIMIT 1",
+        [email]
+      );
+      if (duplicateEmail.rowCount) return res.status(409).json({ error: "That email is already linked to another XVSTASK account." });
       firebaseUid = crypto.randomUUID();
       await firebaseAdminAuth.createUser({
         uid: firebaseUid,
@@ -1252,6 +1270,17 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     if (!existing.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "User not found." }); }
     if (existing.rows[0].role !== "member") { await client.query("ROLLBACK"); return res.status(403).json({ error: "The workspace owner account cannot be edited here." }); }
     if (FIREBASE_AUTH_ENABLED && !firebaseAdminAuth) throw Object.assign(new Error("Firebase Admin SDK is not configured."), { status: 503 });
+    if (FIREBASE_AUTH_ENABLED && req.body?.email !== undefined) {
+      const nextEmail = String(req.body.email || "").trim();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(nextEmail)) {
+        throw Object.assign(new Error("Enter one valid email address for this Firebase account."), { status: 400 });
+      }
+      const duplicateEmail = await client.query(
+        "SELECT 1 FROM public.users WHERE id<>$1 AND lower(email)=lower($2) LIMIT 1",
+        [req.params.id,nextEmail]
+      );
+      if (duplicateEmail.rowCount) throw Object.assign(new Error("That email is already linked to another XVSTASK account."), { status: 409 });
+    }
     if (req.body?.display_name !== undefined || req.body?.email !== undefined || req.body?.active !== undefined || req.body?.whatsapp_number !== undefined || req.body?.whatsapp_notifications_enabled !== undefined) {
       await client.query(
         `UPDATE users SET
@@ -1274,7 +1303,10 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     }
     if (req.body?.password) {
       const password = String(req.body.password);
-      if (password.length < 4) throw Object.assign(new Error("Use a password with at least 4 characters."),{status:400});
+      const minimumPasswordLength = FIREBASE_AUTH_ENABLED ? 6 : 4;
+      if (password.length < minimumPasswordLength) {
+        throw Object.assign(new Error(`Use a password with at least ${minimumPasswordLength} characters.`),{status:400});
+      }
       const credentials = newPasswordRecord(password);
       await client.query("UPDATE users SET password_salt=$2,password_hash=$3,token_version=token_version+1 WHERE id=$1",
         [req.params.id,credentials.salt,credentials.hash]);
@@ -1314,8 +1346,11 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     const eventType=typeof req.body.active==="boolean"?(req.body.active?"team_member_enabled":"team_member_disabled"):"team_member_updated";
     recordActivity(req,{event_type:eventType,entity_type:"team_member",entity_id:req.params.id,title:`Updated team member ${result.rows[0].username}`,details:{display_name:result.rows[0].display_name,active:result.rows[0].active,assignments_changed:Array.isArray(req.body?.assignments),assignments:Array.isArray(req.body?.assignments)?req.body.assignments.map(a=>({business_id:a.business_id,permission:a.permission})):undefined}});
   } catch(e) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(()=>{});
     if(e.code==="23503")return res.status(400).json({error:"One of the selected businesses does not exist."});
+    if(e.code==="23505")return res.status(409).json({error:"That username or email is already in use."});
+    if(e.code==="auth/email-already-exists")return res.status(409).json({error:"That email is already linked to another Firebase account."});
+    if(e.code==="auth/invalid-password"||e.code==="auth/password-does-not-meet-requirements")return res.status(400).json({error:"Firebase requires a password with at least 6 characters."});
     next(e);
   } finally { client.release(); }
 });
