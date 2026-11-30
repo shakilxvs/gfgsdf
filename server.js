@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeWhatsAppNotificationStatus } from "./src/whatsappNotificationStatus.js";
-import { mountXvstaskMcp } from "./src/taskxvsMcp.js";
+import { mountXvstaskMcp } from "./src/xvstaskMcp.js";
 import { sanitizeTaskDescription, taskDescriptionToPlainText, taskDescriptionToWhatsApp } from "./src/taskRichText.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
