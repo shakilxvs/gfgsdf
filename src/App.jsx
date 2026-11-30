@@ -155,7 +155,7 @@ async function api(path, options={}) {
 }
 
 function Brand({collapsed=false,onClick}) {
-  return <button type="button" className="brand-lockup brand-toggle" onClick={onClick} aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} title={collapsed?"Expand sidebar":"Collapse sidebar"}><span className="brand-symbol"><ListChecks size={20} strokeWidth={2.4}/></span>{!collapsed&&<span className="brand-name">TASKXVS</span>}</button>;
+  return <button type="button" className="brand-lockup brand-toggle" onClick={onClick} aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} title={collapsed?"Expand sidebar":"Collapse sidebar"}><span className="brand-symbol"><ListChecks size={20} strokeWidth={2.4}/></span>{!collapsed&&<span className="brand-name">XVSTASK</span>}</button>;
 }
 function Button({children, variant="primary", size="normal", className="", ...props}) {
   return <button className={`button button-${variant} button-${size} ${className}`} {...props}>{children}</button>;
@@ -230,7 +230,7 @@ function Login({onLogin}) {
   }
   return <main className="login-screen">
     <div className="login-panel">
-      <div className="login-brand"><div className="login-mark"><ListChecks size={22} strokeWidth={2.4}/></div><div className="login-wordmark">TASKXVS</div></div>
+      <div className="login-brand"><div className="login-mark"><ListChecks size={22} strokeWidth={2.4}/></div><div className="login-wordmark">XVSTASK</div></div>
       <div className="login-copy"><h1>Welcome back.</h1><p>One workspace for all your businesses.</p></div>
       <form onSubmit={submit} className="login-form">
         <label className="field"><span>Login ID</span><div className="input-with-icon"><BriefcaseBusiness size={16}/><input value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username" required /></div></label>
@@ -700,7 +700,7 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
     const confirmed=await requestConfirmation({
       heading:"Reconnect WhatsApp?",
       title:"Clear the saved WhatsApp login",
-      message:"TaskXVS will disconnect the current linked device. You will need to start the GitHub worker again and scan a fresh QR code.",
+      message:"XVSTASK will disconnect the current linked device. You will need to start the GitHub worker again and scan a fresh QR code.",
       detail:"Your tasks, businesses and notification queue will remain untouched.",
       confirmLabel:"Clear login",
       tone:"warning"
@@ -825,8 +825,8 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
       </div>}
       {reconnectReady&&<div className="whatsapp-cloud-steps whatsapp-reconnect-ready">
         <strong>Your old linked-device session has been cleared</strong>
-        <p>Start the worker below. TaskXVS will display a fresh QR code here automatically. Keep the GitHub Actions run active while scanning it.</p>
-        <a href="https://github.com/shakilxvs/gfgsdf/actions/workflows/taskxvs-whatsapp-worker.yml" target="_blank" rel="noreferrer">Open TaskXVS WhatsApp worker workflow <ArrowUpRight size={13}/></a>
+        <p>Start the worker below. XVSTASK will display a fresh QR code here automatically. Keep the GitHub Actions run active while scanning it.</p>
+        <a href="https://github.com/shakilxvs/gfgsdf/actions/workflows/taskxvs-whatsapp-worker.yml" target="_blank" rel="noreferrer">Open XVSTASK WhatsApp worker workflow <ArrowUpRight size={13}/></a>
       </div>}
       <div className="whatsapp-cloud-steps">
         <strong>Automatic delivery schedule</strong>
@@ -868,7 +868,7 @@ function AccountSettings({account,onClose,onSave}) {
     }catch(err){setError(err.message);}
     finally{setBusy(false);}
   }
-  return <Modal title="My account" subtitle={isOwner?"Manage your owner email and notification preferences.":"Add your WhatsApp contact for TaskXVS notifications."} onClose={onClose}>
+  return <Modal title="My account" subtitle={isOwner?"Manage your owner email and notification preferences.":"Add your WhatsApp contact for XVSTASK notifications."} onClose={onClose}>
     <form className="profile-settings-form" onSubmit={submit}>
       <div className="profile-account-summary"><span className="profile-account-icon"><UserRound size={19}/></span><div><strong>{account?.display_name||account?.displayName||account?.username||"Account"}</strong><small>@{account?.username||"owner"} · {isOwner?"Workspace owner":"Team member"}</small></div></div>
       {isOwner&&<>
@@ -885,8 +885,8 @@ function AccountSettings({account,onClose,onSave}) {
       <div className="profile-preference-heading"><strong>WhatsApp notifications</strong><span>Your personal WhatsApp contact and opt-in.</span></div>
       <label className="field"><span>WhatsApp contact number</span><input type="tel" inputMode="tel" autoComplete="tel" value={number} onChange={e=>setNumber(e.target.value)} placeholder="+8801XXXXXXXXX"/></label>
       <p className="form-hint">Include your country code. Example: +8801XXXXXXXXX.</p>
-      <div className={account?.whatsapp_configured?"whatsapp-connection-state connected":"whatsapp-connection-state pending"}>{account?.whatsapp_configured?<><CircleCheck size={16}/><span>The TaskXVS cloud sender is connected. Notifications can be delivered while its scheduled worker session is online.</span></>:<><CircleAlert size={16}/><span>Your contact and opt-in will be saved now. Delivery starts after the owner pairs the dedicated sender with the TaskXVS cloud worker.</span></>}</div>
-      <label className="inline-check"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> I agree to receive TaskXVS WhatsApp notifications on this number</label>
+      <div className={account?.whatsapp_configured?"whatsapp-connection-state connected":"whatsapp-connection-state pending"}>{account?.whatsapp_configured?<><CircleCheck size={16}/><span>The XVSTASK cloud sender is connected. Notifications can be delivered while its scheduled worker session is online.</span></>:<><CircleAlert size={16}/><span>Your contact and opt-in will be saved now. Delivery starts after the owner pairs the dedicated sender with the XVSTASK cloud worker.</span></>}</div>
+      <label className="inline-check"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> I agree to receive XVSTASK WhatsApp notifications on this number</label>
       {error&&<div className="form-error">{error}</div>}
       <div className="modal-actions"><Button variant="ghost" type="button" onClick={onClose} disabled={busy}>Cancel</Button><Button disabled={busy}>{busy?"Saving…":isOwner?"Save preferences":"Save contact"}</Button></div>
     </form>
@@ -1052,7 +1052,7 @@ function AttachmentPreviewBody({taskId,attachment}) {
     </div>}
     <div className="attachment-viewer-docx" style={{display:mode==="docx"?"block":"none"}}><div ref={documentRef}/></div>
     <div className="attachment-viewer-pptx" style={{display:mode==="pptx"?"grid":"none"}}><div ref={slidesRef}/>{showLimit&&<p className="attachment-viewer-limit">Preview limited to the first 60 slides. Download the original presentation to view all slides.</p>}</div>
-    {mode==="unsupported"&&<div className="attachment-viewer-state"><FileText size={24}/><strong>Preview is not available for this older Office format</strong><span>Save this file as DOCX or PPTX to preview it inside TaskXVS, or use Download to open the original.</span></div>}
+    {mode==="unsupported"&&<div className="attachment-viewer-state"><FileText size={24}/><strong>Preview is not available for this older Office format</strong><span>Save this file as DOCX or PPTX to preview it inside XVSTASK, or use Download to open the original.</span></div>}
   </div>;
 }
 
@@ -1331,7 +1331,7 @@ function App() {
     const confirmed=await requestConfirmation({
       heading:"Delete team member?",
       title:user.username,
-      message:"This account will be permanently deleted and the user will immediately lose access to TaskXVS.",
+      message:"This account will be permanently deleted and the user will immediately lose access to XVSTASK.",
       detail:"This action cannot be undone.",
       confirmLabel:"Delete account",
       tone:"danger"
