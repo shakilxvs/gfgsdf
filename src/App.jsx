@@ -11,8 +11,10 @@ import {
   NotebookPen, Instagram, ChartNoAxesCombined, ChartLine, ListChecks, PackageSearch,
   Truck, Boxes, Warehouse, ShoppingBasket, Headset, Microscope, Shapes, BadgePercent,
   Settings2, ShieldCheck, Users, UserPlus, Building2, CalendarClock, CircleUserRound,
-  Send, MessageCircle, UserRound, LockKeyhole, MailCheck, BellRing, Paperclip, Download
+  Send, MessageCircle, UserRound, LockKeyhole, MailCheck, BellRing, Paperclip, Download,
+  LoaderCircle
 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { smartSortTasks } from "./taskOrdering.js";
 import { businessFaviconUrls } from "../businessWebsite.js";
 import { applyOverviewTaskFilters, filterOverviewTasks, getOverviewMetrics } from "./overviewDateFilter.js";
@@ -105,8 +107,14 @@ const PRIORITIES = [
 ];
 const STATUSES = [
   { value:"todo", label:"To do" }, { value:"in_progress", label:"In progress" },
-  { value:"done", label:"Done" }
+  { value:"done", label:"Completed" }
 ];
+const TASK_STATUS_PRESENTATION = {
+  todo: { label:"To do", icon:CircleDot, tone:"todo" },
+  in_progress: { label:"In progress", icon:LoaderCircle, tone:"in-progress", animated:true },
+  done: { label:"Completed", icon:CircleCheck, tone:"completed" },
+  delayed: { label:"Delayed", icon:CircleAlert, tone:"delayed" }
+};
 const ICON_OPTIONS = [
   "shopping-bag","percent","badge-percent","tag","video","mail","megaphone","palette",
   "code-2","terminal","panel-top","blocks","bug","clipboard-check","plug","workflow",
@@ -337,6 +345,102 @@ function Login({onLogin,onGoogleLogin,onPasswordReset,firebaseAuthEnabled=false}
   </main>;
 }
 
+function TaskStatusBadge({value, delayed=false}) {
+  const statusKey=delayed?"delayed":value;
+  const status=TASK_STATUS_PRESENTATION[statusKey]||TASK_STATUS_PRESENTATION.todo;
+  const Icon=status.icon;
+  return <span className={`task-status-badge task-status-${status.tone}`}>
+    <Icon size={15} className={status.animated?"task-status-icon-spin":""}/>
+    {status.label}
+  </span>;
+}
+
+function TaskStatusControl({value, delayed=false, onChange}) {
+  const triggerRef=useRef(null);
+  const menuRef=useRef(null);
+  const [open,setOpen]=useState(false);
+  const [menuPosition,setMenuPosition]=useState({top:0,left:0,width:136});
+  const statusKey=delayed?"delayed":value;
+  const status=TASK_STATUS_PRESENTATION[statusKey]||TASK_STATUS_PRESENTATION.todo;
+  const Icon=status.icon;
+
+  useEffect(()=>{
+    if(!open)return;
+    const closeOutside=event=>{
+      if(!triggerRef.current?.contains(event.target)&&!menuRef.current?.contains(event.target))setOpen(false);
+    };
+    const closeOnEscape=event=>{
+      if(event.key==="Escape"){
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const closeOnScroll=()=>setOpen(false);
+    document.addEventListener("pointerdown",closeOutside);
+    document.addEventListener("keydown",closeOnEscape);
+    window.addEventListener("scroll",closeOnScroll,true);
+    window.addEventListener("resize",closeOnScroll);
+    return ()=>{
+      document.removeEventListener("pointerdown",closeOutside);
+      document.removeEventListener("keydown",closeOnEscape);
+      window.removeEventListener("scroll",closeOnScroll,true);
+      window.removeEventListener("resize",closeOnScroll);
+    };
+  },[open]);
+
+  function toggleMenu(event){
+    event.stopPropagation();
+    if(open){setOpen(false);return;}
+    const rect=triggerRef.current?.getBoundingClientRect();
+    if(rect){
+      const menuHeight=3*42+12;
+      const opensBelow=rect.bottom+6+menuHeight<=window.innerHeight-8;
+      const top=opensBelow?rect.bottom+6:Math.max(8,rect.top-menuHeight-6);
+      const left=Math.max(8,Math.min(rect.left,window.innerWidth-rect.width-8));
+      setMenuPosition({top,left,width:rect.width});
+    }
+    setOpen(true);
+  }
+
+  return <div className="task-status-control">
+    <button ref={triggerRef} type="button"
+      className={`task-status-trigger task-status-${status.tone} ${open?"is-open":""}`}
+      onClick={toggleMenu} aria-haspopup="menu" aria-expanded={open}
+      aria-label={`Task status: ${status.label}. Open status options.`}>
+      <span className="task-status-trigger-label">
+        <Icon size={16} className={status.animated?"task-status-icon-spin":""}/>
+        <span>{status.label}</span>
+      </span>
+      <ChevronDown size={15} className="task-status-chevron"/>
+    </button>
+    {open&&createPortal(
+      <div ref={menuRef} className="task-status-menu" role="menu"
+        aria-label="Choose task status"
+        style={{top:menuPosition.top,left:menuPosition.left,width:menuPosition.width}}
+        onClick={event=>event.stopPropagation()}>
+        {STATUSES.map(item=>{
+          const itemStatus=TASK_STATUS_PRESENTATION[item.value];
+          const ItemIcon=itemStatus.icon;
+          return <button key={item.value} type="button" role="menuitemradio"
+            aria-checked={value===item.value}
+            className={`task-status-menu-item task-status-menu-${itemStatus.tone} ${value===item.value?"is-selected":""}`}
+            onClick={event=>{
+              event.stopPropagation();
+              setOpen(false);
+              if(value!==item.value)onChange(item.value);
+            }}>
+            <ItemIcon size={16} className={itemStatus.animated?"task-status-icon-spin":""}/>
+            <span>{itemStatus.label}</span>
+            {value===item.value&&<Check size={15} className="task-status-menu-check"/>}
+          </button>;
+        })}
+      </div>,
+      document.body
+    )}
+  </div>;
+}
+
 function TaskCard({task, category, business, today, onEdit, onDelete, onStatus, onView, canWrite=true}) {
   const Icon = ICONS[category?.icon] || Tag;
   const overdue = isOverdue(task,today);
@@ -351,16 +455,18 @@ function TaskCard({task, category, business, today, onEdit, onDelete, onStatus, 
     <div className="task-title-line" role="button" tabIndex={0} onClick={onView} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onView();}}}>{canWrite&&<button className={`complete-control ${task.status==="done"?"complete-checked":""}`} aria-label={task.status==="done"?"Reopen task":"Mark complete"} onClick={e=>{e.stopPropagation();onStatus(task.status==="done"?"todo":"done");}}>{task.status==="done"&&<Check size={13}/>}</button>}<h3>{task.title}</h3></div>
     {task.description && <p className="task-description task-description-preview">{taskDescriptionPreview(task.description)}</p>}
     <div className="task-badges">
-      {canWrite?<select className={`status-select status-${task.status} ${overdue?"status-delayed":""}`} value={overdue?"delayed":task.status} onChange={e=>onStatus(e.target.value)} aria-label="Change task status">{overdue&&<option value="delayed" disabled>Delayed</option>}{STATUSES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select>:<span className={`task-card-status ${overdue?"status-delayed":task.status==="done"?"status-done":task.status==="in_progress"?"status-progress":"status-todo"}`}>{displayStatus(task,today)}</span>}
+      {canWrite
+        ? <TaskStatusControl value={task.status} delayed={overdue} onChange={onStatus}/>
+        : <TaskStatusBadge value={task.status} delayed={overdue}/>}
       {task.priority!=="normal" && <span className={`priority-chip priority-${task.priority}`}>{priorityLabel(task.priority)} priority</span>}
-      {task.status==="done"?<DeadlineView completed/>:task.deadline&&<DeadlineView value={task.deadline} today={today}/>}
+      {task.deadline&&<DeadlineView value={task.deadline} today={today} completedTask={task.status==="done"}/>}
     </div>
     {task.status==="done"&&task.completion_note&&<p className="task-completion-note"><strong>Completion note</strong> {task.completion_note}</p>}
     <div className="task-card-foot"><span><CalendarDays size={13}/>Created {formatDate(task.created_date)}</span>{task.deadline && <span>Due {formatDate(task.deadline,true)}</span>}{(task.attachments?.length||0)>0&&<span className="task-attachment-count"><Paperclip size={13}/>{task.attachments.length} {task.attachments.length===1?"attachment":"attachments"}</span>}</div>
   </article>;
 }
 
-function DeadlineView({value,today,completed=false}) {
+function DeadlineView({value,today,completed=false,completedTask=false}) {
   if(completed)return <div className="deadline-view deadline-view-completed">
     <span className="deadline-icon"><Check size={15}/></span>
     <span className="deadline-copy"><strong>Completed</strong></span>
@@ -368,6 +474,10 @@ function DeadlineView({value,today,completed=false}) {
   if(!value)return <div className="deadline-view deadline-view-empty">
     <span className="deadline-icon"><CalendarDays size={15}/></span>
     <span className="deadline-copy"><strong>No deadline</strong></span>
+  </div>;
+  if(completedTask)return <div className="deadline-view deadline-view-completed-task">
+    <span className="deadline-icon"><CalendarDays size={15}/></span>
+    <span className="deadline-copy"><strong>{formatDate(value,true)}</strong><small>Original deadline</small></span>
   </div>;
   const days=dayDiff(value,today);
   return <div className={`deadline-view ${days<0?"deadline-late":days<=2?"deadline-soon":""}`}>
@@ -378,7 +488,6 @@ function DeadlineView({value,today,completed=false}) {
 function TaskListRow({task,category,business,today,onEdit,onDelete,onStatus,onView,canWrite=true}) {
   const Icon=ICONS[category?.icon]||Tag;
   const delayed=isOverdue(task,today);
-  const statusText=displayStatus(task,today);
   return <article className={`task-row ${task.status==="done"?"task-done":""}`} role="button" tabIndex={0} onClick={onView} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onView();}}} title="Open task details">
     <span className="task-row-category" title={category?.name||"Uncategorized"} style={{"--chip-color":category?.color||"#858585"}}><Icon size={20}/></span>
     <div className="task-row-main">
@@ -387,15 +496,12 @@ function TaskListRow({task,category,business,today,onEdit,onDelete,onStatus,onVi
       {(task.attachments?.length||0)>0&&<span className="task-row-attachment-count"><Paperclip size={12}/>{task.attachments.length} {task.attachments.length===1?"attachment":"attachments"}</span>}
       {task.status==="done"&&task.completion_note&&<p className="task-row-completion-note"><strong>Completion note:</strong> {task.completion_note}</p>}
     </div>
-    <div className="task-row-deadline">{task.status==="done"?<DeadlineView completed/>:<><span className="deadline-label">DEADLINE</span><DeadlineView value={task.deadline} today={today}/></>}</div>
+    <div className="task-row-deadline"><span className="deadline-label">DEADLINE</span><DeadlineView value={task.deadline} today={today} completedTask={task.status==="done"}/></div>
     {canWrite?<div className="task-row-actions" onClick={e=>e.stopPropagation()}>
-      <select className={delayed?"task-status-select status-delayed":""} value={delayed?"delayed":task.status} onChange={e=>onStatus(e.target.value)} onClick={e=>e.stopPropagation()} aria-label="Change task status">
-        {delayed&&<option value="delayed" disabled>Delayed</option>}
-        <option value="todo">To do</option><option value="in_progress">In progress</option><option value="done">Done</option>
-      </select>
+      <TaskStatusControl value={task.status} delayed={delayed} onChange={onStatus}/>
       <IconButton label="Edit task" onClick={e=>{e.stopPropagation();onEdit();}}><Pencil size={16}/></IconButton>
       <IconButton label="Delete task" onClick={e=>{e.stopPropagation();onDelete();}}><Trash2 size={16}/></IconButton>
-    </div>:<span className={`task-status-readonly ${delayed?"status-delayed":""}`}>{statusText}</span>}
+    </div>:<TaskStatusBadge value={task.status} delayed={delayed}/>}
   </article>;
 }
 
@@ -1255,17 +1361,17 @@ function TaskDetails({task,business,category,today,canWrite,onClose,onEdit,onCom
           </section>}
           {task.notes&&<section className="task-detail-section"><h3>Task notes</h3><p>{task.notes}</p></section>}
           {task.completion_note&&<section className="task-detail-section task-detail-completion"><h3><CheckCheck size={15}/> Completion note</h3><p>{task.completion_note}</p></section>}
-          <div className="task-detail-actions"><Button variant="ghost" onClick={onClose}>Close</Button>{canWrite&&<><Button variant="secondary" onClick={onEdit}><Pencil size={15}/> Edit task</Button>{task.status!=="done"&&<Button onClick={onComplete}><Check size={15}/> Mark as done</Button>}</>}</div>
+          <div className="task-detail-actions"><Button variant="ghost" onClick={onClose}>Close</Button>{canWrite&&<><Button variant="secondary" onClick={onEdit}><Pencil size={15}/> Edit task</Button>{task.status!=="done"&&<Button onClick={onComplete}><Check size={15}/> Mark as completed</Button>}</>}</div>
         </div>}
   </Modal>;
 }
 function CompleteTaskDialog({task,status,note,setNote,onCancel,onConfirm,busy}) {
   const label=STATUSES.find(item=>item.value===status)?.label||"To do";
   const done=status==="done";
-  return <Modal title={done?"Mark task as done?":`Change status to ${label.toLowerCase()}?`} subtitle="Confirm this status change before it is saved." onClose={onCancel}>
+  return <Modal title={done?"Mark task as completed?":`Change status to ${label.toLowerCase()}?`} subtitle="Confirm this status change before it is saved." onClose={onCancel}>
     <div className="complete-task-dialog"><div className="complete-task-summary"><span>{done?<CheckCheck size={19}/>:<Activity size={19}/>}</span><div><strong>{task.title}</strong><small>{done?"This task will remain in your list as completed.":`The task will be moved to ${label.toLowerCase()}.`}</small></div></div>
       {done&&<label className="field"><span>Completion note <i>Optional</i></span><textarea rows={4} maxLength={3000} value={note} onChange={e=>setNote(e.target.value)} placeholder="What was completed? Add a result, handover detail or useful context…"/></label>}
-      <div className="modal-actions"><Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button><Button onClick={onConfirm} disabled={busy}>{busy?"Saving…":done?"Confirm done":`Confirm ${label.toLowerCase()}`}</Button></div>
+      <div className="modal-actions"><Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button><Button onClick={onConfirm} disabled={busy}>{busy?"Saving…":done?"Confirm completed":`Confirm ${label.toLowerCase()}`}</Button></div>
     </div>
   </Modal>;
 }
@@ -1746,12 +1852,12 @@ function App() {
           {range==="custom"&&<div className="custom-range"><label>From <input type="date" value={customFrom} onChange={e=>setCustomFrom(e.target.value)}/></label><label>To <input type="date" min={customFrom} value={customTo} onChange={e=>setCustomTo(e.target.value)}/></label></div>}
           <div className="metric-grid">
             <Metric icon={<Layers3 size={17}/>} label="Open" value={overviewMetrics.open} tone="sage"/>
-            <Metric icon={<CheckCheck size={17}/>} label="Done" value={overviewMetrics.completed} tone="lavender"/>
+            <Metric icon={<CheckCheck size={17}/>} label="Completed" value={overviewMetrics.completed} tone="lavender"/>
             <Metric icon={<AlarmClock size={17}/>} label="Urgent" value={overviewMetrics.urgent} tone="amber"/>
             <Metric icon={<CircleAlert size={17}/>} label="Delayed" value={overviewMetrics.delayed} tone="coral"/>
           </div>
           <div className="progress-panel">
-            <div className="progress-heading"><strong>Overall progress</strong><span>{overviewMetrics.progress}% · {overviewMetrics.completed}/{overviewMetrics.total} done</span></div>
+            <div className="progress-heading"><strong>Overall progress</strong><span>{overviewMetrics.progress}% · {overviewMetrics.completed}/{overviewMetrics.total} completed</span></div>
             <div className="progress-track"><i style={{width:overviewMetrics.progress+"%"}}/></div>
           </div>
           <div className="overview-task-heading">
@@ -1787,8 +1893,8 @@ function App() {
               {activeCanWrite&&<Button onClick={openNewTask}><Plus size={16}/> Add task</Button>}
             </div>
           </div>
-          <div className="progress-panel business-progress-panel"><div className="progress-heading"><strong>Progress</strong><span>{progressFor(active).percent}% · {progressFor(active).done}/{progressFor(active).total} done</span></div><div className="progress-track"><i style={{width:progressFor(active).percent+"%"}}/></div></div>
-          <div className="business-stats"><MiniStat label="Open" value={tasks.filter(t=>t.business_id===active&&isOpen(t)).length}/><MiniStat label="Urgent" value={tasks.filter(t=>t.business_id===active&&(isDueSoon(t,today)||(isOpen(t)&&t.priority==="urgent"))).length}/><MiniStat label="Delayed" value={tasks.filter(t=>t.business_id===active&&isOverdue(t,today)).length}/><MiniStat label="Done" value={tasks.filter(t=>t.business_id===active&&t.status==="done").length}/></div>
+          <div className="progress-panel business-progress-panel"><div className="progress-heading"><strong>Progress</strong><span>{progressFor(active).percent}% · {progressFor(active).done}/{progressFor(active).total} completed</span></div><div className="progress-track"><i style={{width:progressFor(active).percent+"%"}}/></div></div>
+          <div className="business-stats"><MiniStat label="Open" value={tasks.filter(t=>t.business_id===active&&isOpen(t)).length}/><MiniStat label="Urgent" value={tasks.filter(t=>t.business_id===active&&(isDueSoon(t,today)||(isOpen(t)&&t.priority==="urgent"))).length}/><MiniStat label="Delayed" value={tasks.filter(t=>t.business_id===active&&isOverdue(t,today)).length}/><MiniStat label="Completed" value={tasks.filter(t=>t.business_id===active&&t.status==="done").length}/></div>
           {filtersOpen&&activeCanWrite&&<div className="filters-panel">
             <div className="filters-title"><div><SlidersHorizontal size={16}/><strong>Filter tasks</strong></div><button onClick={clearFilters}>Clear all</button></div>
             <div className="filters-grid">
