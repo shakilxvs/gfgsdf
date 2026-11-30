@@ -1,5 +1,5 @@
--- TaskXVS free WhatsApp cloud worker storage.
--- The TaskXVS application runs as taskxvs_app.
+-- XVSTASK free WhatsApp cloud worker storage.
+-- The XVSTASK application runs as taskxvs_app.
 -- The separate taskxvs_whatsapp_worker role is created in Neon with read_write
 -- access scoped exclusively to this schema in the taskxvs database.
 
@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS whatsapp_gateway_outbound_queue_ready_idx
   WHERE status IN ('queued','sending');
 
 -- Durable outbox for syncing queue results to public.whatsapp_notification_logs.
--- The worker can write only this narrow queue; the TaskXVS app performs the public-schema update.
+-- The worker can write only this narrow queue; the XVSTASK app performs the public-schema update.
 CREATE TABLE IF NOT EXISTS whatsapp_gateway.notification_log_sync_queue (
   notification_log_id BIGINT PRIMARY KEY,
   status TEXT NOT NULL CHECK (status IN ('queued','sent','failed')),
