@@ -1,3 +1,24 @@
+-- User accounts used by the authentication provider. Firebase Authentication
+-- owns password credentials; PostgreSQL remains the source of role/access truth.
+CREATE TABLE IF NOT EXISTS users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  username text NOT NULL,
+  display_name text NOT NULL,
+  email text,
+  password_salt text NOT NULL,
+  password_hash text NOT NULL,
+  role text NOT NULL DEFAULT 'member' CHECK (role IN ('member','owner')),
+  active boolean NOT NULL DEFAULT true,
+  token_version integer NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  whatsapp_number text,
+  whatsapp_notifications_enabled boolean NOT NULL DEFAULT false
+);
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_uq ON users (lower(username));
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uq ON users (lower(email)) WHERE email IS NOT NULL;
+CREATE INDEX IF NOT EXISTS users_active_idx ON users (active);
+
 CREATE TABLE IF NOT EXISTS businesses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 60),
