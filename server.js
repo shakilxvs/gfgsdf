@@ -382,6 +382,10 @@ async function firebasePasswordLogin(identifier, password, res) {
   return { user };
 }
 
+app.get("/api/auth/config",(_req,res)=>{
+  res.set("Cache-Control","no-store").json({firebaseAuthEnabled:FIREBASE_AUTH_ENABLED});
+});
+
 app.post("/api/auth/login", loginLimiter, async (req, res, next) => {
   try {
     const username = String(req.body?.username || req.body?.identifier || "").trim();
