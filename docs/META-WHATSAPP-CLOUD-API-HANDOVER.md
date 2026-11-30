@@ -106,7 +106,7 @@ Before proceeding beyond the pending verification:
 
 The user created a Meta Business Portfolio system user:
 
-- Name: `Taskxvs cloud api`
+- Current Meta app display name: `Taskxvs cloud api` (not changed by this repository-only rebrand).
 - System User ID shown: `61596658992430`
 - User reports that an access token was generated.
 
@@ -150,7 +150,7 @@ The current production WhatsApp sender is working through **Baileys**, an unoffi
 Required repository Actions secret name:
 - `TASKXVS_WHATSAPP_DATABASE_URL`
 
-The secret must point to the dedicated XVSTASK database with the `taskxvs_whatsapp_worker` role. Do not print or expose its value.
+The secret must point to the live production database `taskxvs` with the `taskxvs_whatsapp_worker` role. This production database name is intentionally retained for compatibility. Do not print or expose its value.
 
 ### Dedicated Neon project
 
