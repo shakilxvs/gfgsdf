@@ -14,6 +14,11 @@ const STANDARD_SCRYPT = {
   derivedKeyLength: 64
 };
 
+const APPLY = process.argv.includes("--apply");
+if (APPLY && process.env.CONFIRM_FIREBASE_AUTH_MIGRATION !== "XVSTASK") {
+  throw new Error("For safety, set CONFIRM_FIREBASE_AUTH_MIGRATION=XVSTASK before using --apply.");
+}
+
 function requiredEnv(name) {
   const value = String(process.env[name] || "").trim();
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
@@ -148,6 +153,19 @@ async function main() {
         passwordHash: Buffer.from(user.password_hash, "hex"),
         passwordSalt: Buffer.from(user.password_salt, "hex")
       });
+    }
+
+    if (!APPLY) {
+      console.log(JSON.stringify({
+        projectId: PROJECT_ID,
+        totalWorkspaceAccounts: rows.length,
+        accountsNeedingImport: missing.length,
+        alreadyPresent: alreadyPresent,
+        ownerDatabaseProfile: existingOwner ? "already present" : "would be created",
+        mode: "dry-run",
+        note: "No Firebase accounts or PostgreSQL rows were changed. Use --apply with CONFIRM_FIREBASE_AUTH_MIGRATION=XVSTASK only after reviewing this plan."
+      }, null, 2));
+      return;
     }
 
     if (missing.length) {
