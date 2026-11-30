@@ -28,7 +28,7 @@ test("uses the requested global default order: overdue, due today by priority, p
     task("december-5", { deadline: "2026-12-05" }),
     task("completed-overdue", { status: "done", deadline: "2026-11-01", priority: "urgent" }),
     task("overdue-nearer", { deadline: "2026-11-25" }),
-    task("medium-future", { priority: "normal", deadline: "2026-12-05" }),
+    task("normal-future", { priority: "normal", deadline: "2026-12-05" }),
     task("urgent-today", { priority: "urgent", deadline: TODAY }),
     task("high-future", { priority: "high", deadline: "2026-12-20" }),
     task("low-today", { priority: "low", deadline: TODAY }),
@@ -47,7 +47,7 @@ test("uses the requested global default order: overdue, due today by priority, p
       "urgent-future",
       "high-future",
       "december-5",
-      "medium-future",
+      "normal-future",
       "december-20",
       "no-deadline",
       "no-deadline-urgent",
@@ -111,7 +111,7 @@ test("an explicitly selected sort overrides the automatic urgency ordering globa
   );
 });
 
-test("priority sorting uses Urgent, High, Normal (Medium), Low", () => {
+test("priority sorting uses Urgent, High, Normal, Low", () => {
   const tasks = [
     task("low", { priority: "low" }),
     task("normal", { priority: "normal" }),
