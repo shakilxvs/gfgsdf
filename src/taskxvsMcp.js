@@ -22,19 +22,19 @@ function toolResult(value) {
   return { content: [{ type: "text", text: JSON.stringify(value) }] };
 }
 
-function toolError(message, code = "TASKXVS_ERROR") {
+function toolError(message, code = "XVSTASK_ERROR") {
   return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: message, code }) }] };
 }
 
-function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
+function createXvstaskMcpServer({ pool, recordSystemActivity }) {
   const server = new McpServer({
-    name: "taskxvs",
+    name: "xvstask",
     version: "0.1.0",
-    instructions: "Manage TaskXVS businesses and tasks. Always identify the target business before creating or changing tasks. MCP writes intentionally suppress email and WhatsApp notifications unless a future, separately authorized notification tool is introduced."
+    instructions: "Manage XVSTASK businesses and tasks. Always identify the target business before creating or changing tasks. MCP writes intentionally suppress email and WhatsApp notifications unless a future, separately authorized notification tool is introduced."
   });
 
-  server.registerTool("taskxvs_list_businesses", {
-    description: "List active TaskXVS businesses. Returns IDs needed by task tools.",
+  server.registerTool("xvstask_list_businesses", {
+    description: "List active XVSTASK businesses. Returns IDs needed by task tools.",
     inputSchema: { includeArchived: z.boolean().optional().default(false) }
   }, async ({ includeArchived }) => {
     try {
@@ -46,7 +46,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     } catch (error) { return toolError("Could not list businesses.", "DATABASE_ERROR"); }
   });
 
-  server.registerTool("taskxvs_create_business", {
+  server.registerTool("xvstask_create_business", {
     description: "Create a business workspace. Does not send notifications.",
     inputSchema: { name: z.string().trim().min(1).max(60), websiteUrl: z.string().trim().max(500).optional() }
   }, async ({ name, websiteUrl }) => {
@@ -69,7 +69,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     }
   });
 
-  server.registerTool("taskxvs_list_tasks", {
+  server.registerTool("xvstask_list_tasks", {
     description: "List or search tasks, optionally scoped to one business and status.",
     inputSchema: {
       businessId: z.string().uuid().optional(),
@@ -95,7 +95,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     } catch (error) { return toolError("Could not list tasks.", "DATABASE_ERROR"); }
   });
 
-  server.registerTool("taskxvs_get_business", {
+  server.registerTool("xvstask_get_business", {
     description: "Get one business workspace by its ID.",
     inputSchema: { businessId: z.string().uuid() }
   }, async ({ businessId }) => {
@@ -108,7 +108,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     } catch (error) { return toolError("Could not retrieve the business.", "DATABASE_ERROR"); }
   });
 
-  server.registerTool("taskxvs_list_categories", {
+  server.registerTool("xvstask_list_categories", {
     description: "List categories for a business.",
     inputSchema: { businessId: z.string().uuid() }
   }, async ({ businessId }) => {
@@ -121,7 +121,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     } catch (error) { return toolError("Could not list categories.", "DATABASE_ERROR"); }
   });
 
-  server.registerTool("taskxvs_get_task", {
+  server.registerTool("xvstask_get_task", {
     description: "Get a single task by its ID, including business and category context.",
     inputSchema: { taskId: z.string().uuid() }
   }, async ({ taskId }) => {
@@ -139,8 +139,8 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     } catch (error) { return toolError("Could not retrieve the task.", "DATABASE_ERROR"); }
   });
 
-  server.registerTool("taskxvs_create_task", {
-    description: "Create a task in an existing business. Does not send email or WhatsApp notifications. Use taskxvs_list_businesses first if the business ID is unknown.",
+  server.registerTool("xvstask_create_task", {
+    description: "Create a task in an existing business. Does not send email or WhatsApp notifications. Use xvstask_list_businesses first if the business ID is unknown.",
     inputSchema: {
       businessId: z.string().uuid(),
       title: z.string().trim().min(1).max(200),
@@ -177,8 +177,8 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     }
   });
 
-  server.registerTool("taskxvs_update_task", {
-    description: "Update task details without changing its status. Status changes must use taskxvs_set_task_status.",
+  server.registerTool("xvstask_update_task", {
+    description: "Update task details without changing its status. Status changes must use xvstask_set_task_status.",
     inputSchema: {
       taskId: z.string().uuid(),
       title: z.string().trim().min(1).max(200).optional(),
@@ -220,7 +220,7 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
     } catch (error) { return toolError("Could not update the task.", "DATABASE_ERROR"); }
   });
 
-  server.registerTool("taskxvs_set_task_status", {
+  server.registerTool("xvstask_set_task_status", {
     description: "Change a task status. Requires explicit confirmation; completing a task requires confirmCompletion=true. No client notifications are sent.",
     inputSchema: {
       taskId: z.string().uuid(),
@@ -254,22 +254,22 @@ function createTaskXvsMcpServer({ pool, recordSystemActivity }) {
   return server;
 }
 
-export function mountTaskXvsMcp(app, dependencies) {
+export function mountXvstaskMcp(app, dependencies) {
   const mcpLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
   app.all(MCP_PATH, mcpLimiter, async (req, res, next) => {
     // Static bearer tokens are only a development protocol-test gate.
     // Production remains fail-closed until OAuth 2.1 is implemented and enabled.
     if (process.env.NODE_ENV === "production") {
-      return res.status(503).json({ error: "TaskXVS MCP OAuth authorization is not configured." });
+      return res.status(503).json({ error: "XVSTASK MCP OAuth authorization is not configured." });
     }
-    const expectedHash = process.env.TASKXVS_MCP_TOKEN_SHA256 || "";
+    const expectedHash = process.env.XVSTASK_MCP_TOKEN_SHA256 || "";
     const authorization = String(req.get("authorization") || "");
     const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!safeTokenMatch(match?.[1] || "", expectedHash)) {
       return res.status(401).set("WWW-Authenticate", "Bearer").json({ error: "MCP authentication required." });
     }
     try {
-      const server = createTaskXvsMcpServer(dependencies);
+      const server = createXvstaskMcpServer(dependencies);
       const transport = new NodeStreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true
