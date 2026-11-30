@@ -11,6 +11,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeWhatsAppNotificationStatus } from "./src/whatsappNotificationStatus.js";
 import { sanitizeTaskDescription, taskDescriptionToPlainText, taskDescriptionToWhatsApp } from "./src/taskRichText.js";
+import { cert, getApps as getFirebaseAdminApps, initializeApp as initializeFirebaseAdmin } from "firebase-admin/app";
+import { getAuth as getFirebaseAdminAuth } from "firebase-admin/auth";
+import { FIREBASE_CONFIG } from "./src/firebaseConfig.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 pg.types.setTypeParser(1082, value => value);
@@ -19,8 +22,10 @@ const PORT = Number(process.env.PORT || 10000);
 const COOKIE = "taskxvs_session";
 const SESSION_TTL = 60 * 60 * 24 * 7;
 const OWNER_LOGIN_ID = process.env.OWNER_LOGIN_ID || "shakilxvs";
+const OWNER_EMAIL = String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
 const OWNER_PASSWORD_SALT = process.env.OWNER_PASSWORD_SALT || "";
 const OWNER_PASSWORD_HASH = process.env.OWNER_PASSWORD_HASH || "";
+const FIREBASE_AUTH_ENABLED = process.env.FIREBASE_AUTH_ENABLED === "true";
 const SESSION_SECRET = process.env.SESSION_SECRET || "";
 const DATABASE_URL = process.env.DATABASE_URL || "";
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
@@ -34,6 +39,31 @@ const pool = new pg.Pool({
   ssl: DATABASE_URL.includes("neon.tech") ? { rejectUnauthorized: false } : undefined,
   max: 10, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000
 });
+
+function initializeXVSTaskFirebaseAdmin() {
+  const raw = String(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "").trim();
+  if (!raw) return null;
+  try {
+    const serviceAccount = JSON.parse(raw);
+    if (serviceAccount.project_id !== FIREBASE_CONFIG.projectId) {
+      throw new Error("Service account project does not match the configured Firebase project.");
+    }
+    const existing = getFirebaseAdminApps().find(item => item.name === "xvstask-auth");
+    const firebaseApp = existing || initializeFirebaseAdmin({
+      credential: cert(serviceAccount),
+      projectId: FIREBASE_CONFIG.projectId
+    }, "xvstask-auth");
+    return getFirebaseAdminAuth(firebaseApp);
+  } catch {
+    console.error("Firebase Admin SDK could not be initialized. Check FIREBASE_SERVICE_ACCOUNT_JSON and its project.");
+    return null;
+  }
+}
+const firebaseAdminAuth = initializeXVSTaskFirebaseAdmin();
+function firebaseAuthIsReady() {
+  return FIREBASE_AUTH_ENABLED && Boolean(firebaseAdminAuth) && Boolean(FIREBASE_CONFIG.apiKey);
+}
+
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
@@ -155,18 +185,27 @@ async function authenticate(req) {
     if (!body || !signature || !safeEqual(signature, sign(body))) return null;
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     if (!payload.exp || payload.exp <= Math.floor(Date.now() / 1000)) return null;
+
+    // Legacy owner sessions remain valid until their existing seven-day expiry.
     if (payload.kind === "owner" && payload.username === OWNER_LOGIN_ID) {
       return { kind: "owner", role: "owner", username: OWNER_LOGIN_ID, displayName: "Shakil" };
     }
-    if (payload.kind !== "member" || !payload.uid) return null;
+    if (!["member","firebase"].includes(payload.kind) || !payload.uid) return null;
     const result = await pool.query(
-      "SELECT id, username, display_name, email, active, token_version FROM users WHERE id=$1",
+      "SELECT id, username, display_name, email, role, active, token_version FROM users WHERE id=$1",
       [payload.uid]
     );
     const user = result.rows[0];
     if (!user || !user.active || user.token_version !== payload.tokenVersion) return null;
-    return { kind: "member", role: "member", id: user.id, uid: user.id,
-      username: user.username, displayName: user.display_name, email: user.email };
+    return {
+      kind: payload.kind,
+      role: user.role || "member",
+      id: user.id,
+      uid: user.id,
+      username: user.username,
+      displayName: user.display_name,
+      email: user.email
+    };
   } catch { return null; }
 }
 function setSessionCookie(res, token) {
@@ -255,10 +294,82 @@ const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false,
   message: { error: "Too many sign-in attempts. Please wait before trying again." }
 });
+async function issueFirebaseSessionFromDecodedToken(decodedToken, res) {
+  if (!decodedToken?.uid || !decodedToken?.email) {
+    return { error: "The Firebase identity is missing an email address." };
+  }
+  const result = await pool.query(
+    "SELECT id,username,display_name,email,role,active,token_version FROM public.users WHERE id=$1 AND lower(email)=lower($2) LIMIT 1",
+    [decodedToken.uid, decodedToken.email]
+  );
+  const user = result.rows[0];
+  if (!user || !user.active) return { error: "This account is not authorized for XVSTASK." };
+  setSessionCookie(res, makeSession({
+    kind: "firebase",
+    uid: user.id,
+    username: user.username,
+    tokenVersion: user.token_version
+  }));
+  return { user };
+}
+
+async function verifyFirebaseIdTokenAndCreateSession(idToken, res) {
+  if (!firebaseAuthIsReady()) throw Object.assign(new Error("Firebase Authentication is not configured on the server yet."), { status: 503 });
+  const decoded = await firebaseAdminAuth.verifyIdToken(String(idToken || ""), true);
+  return issueFirebaseSessionFromDecodedToken(decoded, res);
+}
+
+async function firebasePasswordLogin(identifier, password, res) {
+  if (!firebaseAuthIsReady()) throw Object.assign(new Error("Firebase Authentication is not configured on the server yet."), { status: 503 });
+  const value = String(identifier || "").trim();
+  if (!value || !password) return { error: "Enter your username or email and password." };
+  const lookup = await pool.query(
+    "SELECT id,username,display_name,email,role,active,token_version FROM public.users WHERE lower(username)=lower($1) OR lower(email)=lower($1) LIMIT 1",
+    [value]
+  );
+  const user = lookup.rows[0];
+  if (!user || !user.active || !user.email) return { error: "That username/email and password do not match." };
+
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: user.email, password: String(password), returnSecureToken: true })
+    }
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.idToken) {
+    const code = String(payload.error?.message || "");
+    if (["EMAIL_NOT_FOUND","INVALID_PASSWORD","INVALID_LOGIN_CREDENTIALS","USER_DISABLED"].includes(code)) {
+      return { error: "That username/email and password do not match." };
+    }
+    console.error("Firebase password sign-in failed:", code || "request_failed");
+    throw Object.assign(new Error("Firebase sign-in is temporarily unavailable. Please try again."), { status: 502 });
+  }
+
+  const decoded = await firebaseAdminAuth.verifyIdToken(payload.idToken, true);
+  if (decoded.uid !== user.id || decoded.email?.toLowerCase() !== user.email.toLowerCase()) {
+    return { error: "This Firebase identity is not linked to the XVSTASK account." };
+  }
+  setSessionCookie(res, makeSession({
+    kind: "firebase",
+    uid: user.id,
+    username: user.username,
+    tokenVersion: user.token_version
+  }));
+  return { user };
+}
+
 app.post("/api/auth/login", loginLimiter, async (req, res, next) => {
   try {
-    const username = String(req.body?.username || "").trim();
+    const username = String(req.body?.username || req.body?.identifier || "").trim();
     const password = String(req.body?.password || "");
+    if (FIREBASE_AUTH_ENABLED) {
+      const result = await firebasePasswordLogin(username, password, res);
+      if (result.error) return res.status(401).json({ error: result.error });
+      return res.set("Cache-Control", "no-store").json({ ok: true });
+    }
     if (safeEqual(username.toLowerCase(), OWNER_LOGIN_ID.toLowerCase()) &&
         passwordMatches(password, OWNER_PASSWORD_SALT, OWNER_PASSWORD_HASH)) {
       setSessionCookie(res, makeSession({ kind: "owner", username: OWNER_LOGIN_ID }));
@@ -274,6 +385,50 @@ app.post("/api/auth/login", loginLimiter, async (req, res, next) => {
     }
     setSessionCookie(res, makeSession({ kind: "member", uid: user.id, username: user.username, tokenVersion: user.token_version }));
     res.set("Cache-Control", "no-store").json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+app.post("/api/auth/google", loginLimiter, async (req, res, next) => {
+  try {
+    const result = await verifyFirebaseIdTokenAndCreateSession(req.body?.idToken, res);
+    if (result.error) return res.status(403).json({ error: result.error });
+    res.set("Cache-Control", "no-store").json({ ok: true });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error("Firebase Google sign-in failed:", error.code || "verification_failed");
+    res.status(401).json({ error: "Google sign-in could not be verified for this XVSTASK account." });
+  }
+});
+
+app.post("/api/auth/password-reset", loginLimiter, async (req, res, next) => {
+  try {
+    if (!firebaseAuthIsReady()) return res.status(503).json({ error: "Firebase password recovery is not configured yet." });
+    const identifier = String(req.body?.identifier || "").trim();
+    if (!identifier) return res.status(400).json({ error: "Enter your username or email first." });
+    const lookup = await pool.query(
+      "SELECT email,active FROM public.users WHERE lower(username)=lower($1) OR lower(email)=lower($1) LIMIT 1",
+      [identifier]
+    );
+    const user = lookup.rows[0];
+    // Always give the same response for unknown and known identifiers.
+    if (user?.active && user.email) {
+      const response = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${encodeURIComponent(FIREBASE_CONFIG.apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestType: "PASSWORD_RESET", email: user.email })
+        }
+      );
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        console.error("Firebase password reset request failed:", payload.error?.message || "request_failed");
+      }
+    }
+    res.set("Cache-Control", "no-store").json({
+      ok: true,
+      message: "If the account exists, Firebase will send a password reset email."
+    });
   } catch (e) { next(e); }
 });
 app.get("/api/auth/session", async (req, res) => {
