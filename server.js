@@ -55,7 +55,7 @@ function safeEqual(a, b) {
   const right = Buffer.from(String(b));
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
-async function isAuthorizedTaskXvsSchedulerRequest(req) {
+async function isAuthorizedXvstaskSchedulerRequest(req) {
   const result = await pool.query(
     "SELECT token FROM whatsapp_gateway.scheduler_token WHERE id=true LIMIT 1"
   );
@@ -1534,7 +1534,7 @@ app.delete("/api/tasks/:id",requireAuth,async(req,res,next)=>{
 
 app.post("/api/internal/notifications/whatsapp-status",async(req,res,next)=>{
   try{
-    if(!await isAuthorizedTaskXvsSchedulerRequest(req)){
+    if(!await isAuthorizedXvstaskSchedulerRequest(req)){
       return res.status(401).json({error:"Scheduler authorization failed."});
     }
 
@@ -1563,7 +1563,7 @@ app.post("/api/internal/notifications/whatsapp-status",async(req,res,next)=>{
 
 app.post("/api/internal/notifications/deadlines",async(req,res,next)=>{
   try{
-    if(!await isAuthorizedTaskXvsSchedulerRequest(req)){
+    if(!await isAuthorizedXvstaskSchedulerRequest(req)){
       return res.status(401).json({error:"Scheduler authorization failed."});
     }
     await checkOwnerDeadlineReminders();
