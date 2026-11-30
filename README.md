@@ -1,4 +1,4 @@
-# Shlomo Task Manager
+# XVSTASK
 
 A private, multi-business task workspace for Pellishoes, Casabella, V3PL, Hug & Home and other workspace businesses.
 
