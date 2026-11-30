@@ -4,6 +4,8 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import pg from "pg";
 import crypto from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { Readable } from "node:stream";
 import { v2 as cloudinary } from "cloudinary";
 import fs from "node:fs";
@@ -18,6 +20,7 @@ import { FIREBASE_CONFIG } from "./src/firebaseConfig.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 pg.types.setTypeParser(1082, value => value);
 const app = express();
+const execFileAsync = promisify(execFile);
 const PORT = Number(process.env.PORT || 10000);
 const COOKIE = "taskxvs_session";
 const SESSION_TTL = 60 * 60 * 24 * 7;
@@ -1009,8 +1012,34 @@ async function checkDelayedTaskNotifications() {
     }
   }
 }
+async function runFirebaseAuthMigrationAtStartup() {
+  if (process.env.FIREBASE_AUTH_MIGRATE_ON_START !== "true") return;
+  if (FIREBASE_AUTH_ENABLED) {
+    throw new Error("Disable FIREBASE_AUTH_ENABLED while the one-time Firebase account import runs.");
+  }
+  const scriptPath = path.join(__dirname,"scripts","migrateFirebaseAuth.js");
+  const { stdout } = await execFileAsync(
+    process.execPath,
+    [scriptPath,"--apply"],
+    {
+      env: { ...process.env, CONFIRM_FIREBASE_AUTH_MIGRATION: "XVSTASK" },
+      timeout: 120000,
+      maxBuffer: 1024 * 1024
+    }
+  );
+  if (stdout?.trim()) console.log(stdout.trim());
+}
+
 async function initDatabase() {
   await pool.query("SELECT 1");
+  if (process.env.FIREBASE_AUTH_MIGRATE_ON_START === "true") {
+    try {
+      await runFirebaseAuthMigrationAtStartup();
+    } catch (error) {
+      // Import failure must not stop the existing legacy login path.
+      console.error("Firebase account import did not complete; legacy sign-in remains active:", error.message);
+    }
+  }
   if (!FIREBASE_AUTH_ENABLED) return;
   if (!firebaseAuthIsReady()) {
     throw new Error("FIREBASE_AUTH_ENABLED is true, but Firebase Admin credentials or the Firebase client configuration are missing.");
