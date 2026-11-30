@@ -1,6 +1,6 @@
 # XVSTASK Firebase Authentication Migration
 
-**Status:** Implementation prepared on `feature/firebase-auth-migration`. Not merged or enabled in production yet.  
+**Status:** Deployed and enabled in production on November 30, 2026. Firebase Authentication is the active identity provider.  
 **Firebase project:** `xvstask`  
 **Production app:** https://task.shakilxvs.com  
 **Production branch:** `taskxvs-production`
@@ -19,7 +19,7 @@ This is an identity migration, not a migration of tasks, businesses, attachments
 
 ## 2. Current account mapping
 
-The current production database has three member profiles. The owner is currently authenticated separately through the Render environment and is not yet a PostgreSQL user row.
+The production database now has four profiles: one owner and three members. Each Firebase Auth UID matches its PostgreSQL user UUID. The owner profile was created from the existing Render owner login and email.
 
 | Role | Username | Display name | Email | Existing access |
 |---|---|---|---|---|
@@ -96,10 +96,11 @@ Existing Render variables `DATABASE_URL`, `OWNER_LOGIN_ID`, `OWNER_PASSWORD_SALT
 
 Email/Password and Google sign-in providers are enabled in Firebase Authentication.
 
-Before enabling Google sign-in on the production site, confirm that the Firebase Authentication **Authorized domains** list includes:
+The Firebase Authentication **Authorized domains** list was updated and verified during production startup. It includes:
 
 ```text
 task.shakilxvs.com
+taskxvs.onrender.com
 ```
 
 Keep the Firebase web app's existing `authDomain` as `xvstask.firebaseapp.com` unless a Firebase Hosting custom auth domain is configured separately.
@@ -108,26 +109,29 @@ The web app configuration in `src/firebaseConfig.js` contains only the public Fi
 
 The Express Content Security Policy has been extended for the Firebase Auth endpoints, Google API loader, and Firebase auth iframe domain.
 
-## 8. Safe deployment sequence
+## 8. Production rollout completed
 
-Do not turn on Firebase login before the database profile and all Firebase identities are ready.
+The staged rollout was completed on November 30, 2026.
 
-1. Review and merge the Firebase auth implementation to `taskxvs-production` only after the CI checks pass. The existing `FIREBASE_AUTH_ENABLED` default remains `false`, so legacy login continues to work.
-2. Apply `db/migrations/20261130_firebase_auth.sql` to the production Neon database. It expands the role check to allow `owner` and adds a unique, case-insensitive email index. It does not delete or rewrite any user or assignment rows.
-3. Add the Firebase service-account JSON as the Render secret `FIREBASE_SERVICE_ACCOUNT_JSON`, and set `OWNER_EMAIL` to the current owner email. Do not set `FIREBASE_AUTH_ENABLED` yet.
-4. Set `FIREBASE_AUTH_MIGRATE_ON_START=true`. The service runs `scripts/migrateFirebaseAuth.js --apply` during startup. The migration runs before the web server begins listening, but import failure is caught and legacy login remains active.
-5. Confirm the Render startup log reports a verified migration, Firebase Console contains all four UIDs/emails, and PostgreSQL contains the owner profile with role `owner`. Verify the existing three member UUIDs and business assignments are unchanged.
-6. Set `FIREBASE_AUTH_MIGRATE_ON_START=false` and `FIREBASE_AUTH_ENABLED=true`. The startup guard verifies that the active owner profile has a matching Firebase Auth identity before serving requests.
-7. Test owner/member username login, email login, Google sign-in for each allowed account, password-reset email, team member create/edit/disable/delete, and read/write business boundaries.
-8. Keep the old PostgreSQL password hashes during the initial stabilization period for rollback reference. Once Firebase login is stable, decide whether to remove those legacy hash fields in a separate migration.
+1. PR #41 merged the Firebase client/server integration, migration script, and login UI.
+2. The production Neon schema migration was applied. The role constraint now permits `member` and `owner`, and the case-insensitive email index exists.
+3. The Firebase Admin service-account credential was stored only in the Render secret environment variable `FIREBASE_SERVICE_ACCOUNT_JSON`. It was not committed to GitHub or application source.
+4. `OWNER_EMAIL=shakilxvs@gmail.com` and `OWNER_DISPLAY_NAME=Shakil` were configured in Render.
+5. With `FIREBASE_AUTH_ENABLED=false`, the one-time startup import ran while legacy login remained available.
+6. The import tested Firebase `STANDARD_SCRYPT` compatibility using a temporary account and a real password sign-in. The test passed and the temporary account was deleted.
+7. The import created four Firebase identities and the owner PostgreSQL profile. A follow-up startup reran safely, found all four identities already present, imported zero duplicate accounts, and reverified them.
+8. The production custom domain and Render hostname were added to Firebase Authentication authorized domains.
+9. Render environment flags were switched to `FIREBASE_AUTH_MIGRATE_ON_START=false` and `FIREBASE_AUTH_ENABLED=true`.
+10. The final Render deployment reached `live`, and the server started after the Firebase owner-identity startup check passed.
 
-The schema migration was tested on a disposable Neon migration branch and then applied to the production Neon database on November 30, 2026. Production verification confirmed:
-- The `users_role_check` constraint now permits `member` and `owner`.
-- The case-insensitive unique email index exists.
-- The existing database still contains 3 member profiles, 7 business assignments, and 0 owner profiles.
-- No user rows, passwords, or business assignments were changed by this schema-only step.
+Final production database verification:
+- 4 total user profiles: 1 active owner and 3 active members.
+- 7 existing business assignments.
+- 9 businesses.
+- Existing member UUIDs and assignment rows were retained.
+- Tasks, attachments, activity, WhatsApp records, and other workspace data were not migrated or recreated.
 
-The owner PostgreSQL profile and Firebase Auth accounts are still pending the Admin SDK credential and the one-time import.
+The existing PostgreSQL password hashes remain in place for the stabilization period. Firebase Authentication is the active login credential provider.
 
 ## 9. Rollback and operational boundaries
 
@@ -147,4 +151,4 @@ The owner PostgreSQL profile and Firebase Auth accounts are still pending the Ad
 - `db/migrations/20261130_firebase_auth.sql`: production schema change.
 - `.github/workflows/taskxvs-checks.yml`: Node 22, regression tests, frontend build, backend/Firebase syntax checks, and worker checks.
 
-No production users have been moved and no production login flag has been enabled by this implementation branch yet.
+Firebase Authentication is enabled in production. Existing member accounts and the owner account were imported and verified. The production app is live at https://task.shakilxvs.com.
