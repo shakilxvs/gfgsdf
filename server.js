@@ -69,10 +69,18 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(helmet({
   contentSecurityPolicy: { directives: {
-    defaultSrc: ["'self'"], scriptSrc: ["'self'"],
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", "https://apis.google.com"],
     styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
     fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-    imgSrc: ["'self'", "data:", "https://www.google.com", "https://*.googleusercontent.com", "https://*.gstatic.com", "https://icons.duckduckgo.com"], connectSrc: ["'self'"],
+    imgSrc: ["'self'", "data:", "https://www.google.com", "https://*.googleusercontent.com", "https://*.gstatic.com", "https://icons.duckduckgo.com"],
+    connectSrc: [
+      "'self'",
+      "https://identitytoolkit.googleapis.com",
+      "https://securetoken.googleapis.com",
+      "https://www.googleapis.com"
+    ],
+    frameSrc: ["'self'", "https://xvstask.firebaseapp.com", "https://accounts.google.com"],
     objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: []
   }},
   crossOriginEmbedderPolicy: false
