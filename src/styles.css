@@ -3506,3 +3506,100 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .whatsapp-history-item-header { flex-direction:column; gap:4px; }
   .whatsapp-history-item time { white-space:normal; }
 }
+
+
+/* Firebase-backed authentication controls. */
+.login-help-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:-5px;
+  flex-wrap:wrap;
+}
+.login-help-row button,
+.login-help-row a {
+  border:0;
+  padding:2px 0;
+  color:#68776d;
+  background:transparent;
+  font-size:11px;
+  font-weight:650;
+  text-decoration:none;
+  cursor:pointer;
+}
+.login-help-row button:hover,
+.login-help-row a:hover { color:#2d5141; text-decoration:underline; }
+.login-help-row button:disabled { opacity:.55; cursor:wait; }
+.login-divider {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:17px 0 13px;
+  color:#9aa39c;
+  font-size:9px;
+  font-weight:750;
+  letter-spacing:.14em;
+}
+.login-divider:before,
+.login-divider:after {
+  content:"";
+  height:1px;
+  flex:1;
+  background:#e5e9e3;
+}
+.login-google {
+  width:100%;
+  height:46px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:11px;
+  border:1px solid #e1e6df;
+  border-radius:10px;
+  color:#38453d;
+  background:#fff;
+  font-size:12px;
+  font-weight:750;
+  cursor:pointer;
+  transition:background .16s,border-color .16s,transform .16s;
+}
+.login-google:hover:not(:disabled) {
+  background:#f8faf7;
+  border-color:#cfd9d0;
+  transform:translateY(-1px);
+}
+.login-google:disabled { opacity:.6; cursor:wait; }
+.login-google-mark {
+  width:21px;
+  height:21px;
+  display:grid;
+  place-items:center;
+  border:1px solid #e4e7e2;
+  border-radius:50%;
+  color:#4285f4;
+  background:#fff;
+  font:800 14px Arial,sans-serif;
+}
+.login-reset-message {
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  padding:10px 11px;
+  border:1px solid #dce9df;
+  border-radius:9px;
+  color:#356b45;
+  background:#f5faf6;
+  font-size:11px;
+  line-height:1.5;
+}
+.login-reset-message svg { flex:0 0 15px; margin-top:1px; }
+
+@media (max-width:700px) {
+  .login-help-row { align-items:flex-start; }
+  .login-screen { grid-template-columns:1fr; }
+  .login-aside { display:none; }
+  .login-panel { width:min(480px,calc(100% - 36px)); padding:36px 0; }
+  .login-brand { margin-bottom:42px; }
+  .login-form { padding:22px; }
+}
