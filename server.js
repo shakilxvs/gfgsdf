@@ -1003,6 +1003,20 @@ async function checkDelayedTaskNotifications() {
 }
 async function initDatabase() {
   await pool.query("SELECT 1");
+  if (!FIREBASE_AUTH_ENABLED) return;
+  if (!firebaseAuthIsReady()) {
+    throw new Error("FIREBASE_AUTH_ENABLED is true, but Firebase Admin credentials or the Firebase client configuration are missing.");
+  }
+  const ownerProfile = await pool.query(
+    "SELECT id,email,active FROM public.users WHERE role='owner' LIMIT 2"
+  );
+  if (ownerProfile.rowCount !== 1 || !ownerProfile.rows[0].email || !ownerProfile.rows[0].active) {
+    throw new Error("Firebase login is enabled, but the active XVSTASK owner profile is missing. Complete the Firebase user import first.");
+  }
+  const ownerIdentity = await firebaseAdminAuth.getUser(ownerProfile.rows[0].id);
+  if (ownerIdentity.email?.toLowerCase() !== ownerProfile.rows[0].email.toLowerCase() || ownerIdentity.disabled) {
+    throw new Error("Firebase owner identity does not match the active XVSTASK owner profile.");
+  }
 }
 
 app.get("/api/bootstrap", requireAuth, async (req, res, next) => {
