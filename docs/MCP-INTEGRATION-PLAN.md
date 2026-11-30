@@ -1,8 +1,8 @@
-# TaskXVS MCP Integration
+# XVSTASK MCP Integration
 
 ## Goal
 
-Expose TaskXVS capabilities to ChatGPT through a real, authenticated Model Context Protocol (MCP) server so the owner can manage the workspace using natural language and voice.
+Expose XVSTASK capabilities to ChatGPT through a real, authenticated Model Context Protocol (MCP) server so the owner can manage the workspace using natural language and voice.
 
 ## Current application boundaries
 
@@ -24,7 +24,7 @@ Expose TaskXVS capabilities to ChatGPT through a real, authenticated Model Conte
 5. Derive the caller identity from verified MCP credentials. Enforce owner/member role and per-business read/write permissions on every operation.
 6. Use idempotency keys for create operations where possible, and return stable entity IDs so follow-up requests can target the right records.
 7. Treat task notifications as a separate policy. Test operations must run in a notification-suppressed sandbox; production notification behavior must remain explicit and consistent with the existing app.
-8. Add a capability registry/versioning convention so future TaskXVS features can be exposed by adding tools without redesigning transport or authentication.
+8. Add a capability registry/versioning convention so future XVSTASK features can be exposed by adding tools without redesigning transport or authentication.
 
 ## Initial tool groups
 
@@ -33,7 +33,7 @@ Expose TaskXVS capabilities to ChatGPT through a real, authenticated Model Conte
 - Businesses: list/get/create/update/archive/restore business.
 - Categories: list/create/update/delete categories.
 - Activity: read activity history with pagination.
-- Future modules: attachments, reports, notifications, and newly added TaskXVS capabilities after their application services and permission rules are documented.
+- Future modules: attachments, reports, notifications, and newly added XVSTASK capabilities after their application services and permission rules are documented.
 
 ## Safety requirements
 
