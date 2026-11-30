@@ -57,6 +57,71 @@ async function findAuthUser(auth, uid, email) {
   return byUid;
 }
 
+function encodeJwtPart(value) {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+async function getGoogleAccessToken(serviceAccount) {
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = [
+    encodeJwtPart({ alg: "RS256", typ: "JWT" }),
+    encodeJwtPart({
+      iss: serviceAccount.client_email,
+      scope: "https://www.googleapis.com/auth/identitytoolkit",
+      aud: serviceAccount.token_uri,
+      iat: now,
+      exp: now + 3600
+    })
+  ].join(".");
+  const signature = crypto.sign("RSA-SHA256",Buffer.from(unsigned),serviceAccount.private_key).toString("base64url");
+  const assertion = `${unsigned}.${signature}`;
+  const response = await fetch(serviceAccount.token_uri,{
+    method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:new URLSearchParams({
+      grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion
+    })
+  });
+  const payload = await response.json().catch(()=>({}));
+  if(!response.ok||!payload.access_token){
+    throw new Error("Google service-account token exchange failed: "+String(payload.error||payload.error_description||response.status));
+  }
+  return payload.access_token;
+}
+
+async function ensureAuthorizedDomains(serviceAccount) {
+  const token = await getGoogleAccessToken(serviceAccount);
+  const endpoint = `https://identitytoolkit.googleapis.com/admin/v2/projects/${PROJECT_ID}/config`;
+  const headers = {Authorization:`Bearer ${token}`,"Content-Type":"application/json"};
+  const currentResponse = await fetch(endpoint,{headers});
+  const current = await currentResponse.json().catch(()=>({}));
+  if(!currentResponse.ok){
+    throw new Error("Could not read Firebase Auth authorized domains: "+String(current.error?.message||currentResponse.status));
+  }
+  const required = ["task.shakilxvs.com","taskxvs.onrender.com"];
+  const existing = Array.isArray(current.authorizedDomains)?current.authorizedDomains:[];
+  const next = [...existing];
+  for(const domain of required)if(!next.includes(domain))next.push(domain);
+  const added = required.filter(domain=>!existing.includes(domain));
+  if(!added.length){
+    console.log("Firebase Auth authorized domains already include the XVSTASK production hosts.");
+    return;
+  }
+  const updateUrl = new URL(endpoint);
+  updateUrl.searchParams.set("updateMask","authorizedDomains");
+  const updateResponse = await fetch(updateUrl,{
+    method:"PATCH",
+    headers,
+    body:JSON.stringify({name:`projects/${PROJECT_ID}/config`,authorizedDomains:next})
+  });
+  const updated = await updateResponse.json().catch(()=>({}));
+  if(!updateResponse.ok){
+    throw new Error("Could not add XVSTASK production domains to Firebase Auth: "+String(updated.error?.message||updateResponse.status));
+  }
+  console.log("Added XVSTASK production domains to Firebase Auth: "+added.join(", "));
+}
+
 async function verifyStandardScryptImport(auth) {
   const uid = crypto.randomUUID();
   const password = crypto.randomBytes(32).toString("base64url");
@@ -219,6 +284,13 @@ async function main() {
     }
 
     if (APPLY) {
+      try {
+        await ensureAuthorizedDomains(serviceAccount);
+      } catch(error) {
+        // Domain configuration is helpful for Google popup sign-in, but must not
+        // block the already-safe account import or the legacy login fallback.
+        console.error("Firebase authorized-domain check could not complete:",error.message);
+      }
       await verifyStandardScryptImport(auth);
       console.log("Firebase STANDARD_SCRYPT compatibility test passed.");
     }
