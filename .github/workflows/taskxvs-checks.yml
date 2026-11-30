@@ -1,4 +1,4 @@
-name: TaskXVS build checks
+name: XVSTASK build checks
 
 on:
   pull_request:
@@ -28,13 +28,13 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install TaskXVS dependencies
+      - name: Install XVSTASK dependencies
         run: npm install --no-audit --no-fund
 
       - name: Run task ordering regression tests
         run: npm test
 
-      - name: Build TaskXVS frontend
+      - name: Build XVSTASK frontend
         run: npm run build
 
       - name: Check backend syntax
