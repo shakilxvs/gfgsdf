@@ -367,7 +367,7 @@ svg { flex: 0 0 auto; }
   *, *:before, *:after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* Shlomo v2: warm beige + orange, compact navigation, readable task rows */
+/* XVSTASK v2: warm beige + orange, compact navigation, readable task rows */
 body { background: var(--bg); color: var(--ink); }
 .login-screen { background: #f3ecdf; }
 .login-aside { background: #eadbc8; }
@@ -509,7 +509,7 @@ body { background: var(--bg); color: var(--ink); }
 @media (max-width: 900px) { .app-frame.app-collapsed { grid-template-columns: 1fr; } }
 
 
-/* TaskXVS workspace shell refresh */
+/* XVSTASK workspace shell refresh */
 :root {
   --bg:#f5efe6;
   --paper:#fffdf9;
@@ -791,7 +791,7 @@ body { background:#f5efe6; color:#332d26; }
 .email-setup-notice strong { font:700 10px Manrope; }
 .email-setup-notice small { color:#9b8068; font-size:9px; }
 
-/* TaskXVS minimal Pinterest-inspired design pass */
+/* XVSTASK minimal Pinterest-inspired design pass */
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
   color: #111111;
@@ -1436,7 +1436,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 
 
-/* Keep the red TaskXVS mark visible in the collapsed sidebar brand slot.
+/* Keep the red XVSTASK mark visible in the collapsed sidebar brand slot.
    The name is conditional in React, so never hide the last generic child:
    in collapsed mode the mark is the only child. */
 .sidebar.sidebar-collapsed .sidebar-brand-row .brand-lockup {
@@ -1534,7 +1534,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 
 
-/* TaskXVS free WhatsApp cloud worker setup */
+/* XVSTASK free WhatsApp cloud worker setup */
 .whatsapp-cloud-settings { display:grid; gap:16px; }
 .whatsapp-cloud-card {
   display:grid;
@@ -1676,7 +1676,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .whatsapp-cloud-warning p { margin:0; font-size:10px; line-height:1.55; }
 
 
-/* TaskXVS sidebar brand is the collapse/expand control. */
+/* XVSTASK sidebar brand is the collapse/expand control. */
 .brand-toggle {
   display:flex;
   flex:1;
