@@ -3603,3 +3603,171 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .login-brand { margin-bottom:42px; }
   .login-form { padding:22px; }
 }
+
+
+/* Unified task status controls: icon-led, color-coded, and accessible. */
+.task-status-control {
+  position:relative;
+  display:inline-flex;
+  flex:0 0 auto;
+  width:136px;
+  min-width:0;
+  vertical-align:middle;
+}
+.task-status-trigger {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  width:100%;
+  min-width:0;
+  height:40px;
+  padding:0 11px;
+  border:1px solid #e5e5e0;
+  border-radius:12px;
+  color:#30342f;
+  background:#fff;
+  font:600 12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  text-align:left;
+  cursor:pointer;
+  transition:background .16s,border-color .16s,color .16s,box-shadow .16s;
+}
+.task-status-trigger:hover { border-color:#c9cbc5; }
+.task-status-trigger:focus-visible {
+  outline:2px solid #9aa69a;
+  outline-offset:2px;
+}
+.task-status-trigger.is-open { box-shadow:0 0 0 2px rgba(90,110,95,.08); }
+.task-status-trigger-label {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+  white-space:nowrap;
+}
+.task-status-trigger-label > span { overflow:hidden; text-overflow:ellipsis; }
+.task-status-chevron { flex:0 0 auto; opacity:.66; }
+.task-status-todo {
+  color:#30342f;
+  border-color:#e5e5e0;
+  background:#fff;
+}
+.task-status-in-progress {
+  color:#4d5f9b;
+  border-color:#d5def5;
+  background:#f0f3ff;
+}
+.task-status-completed {
+  color:#3f7950;
+  border-color:#cfe3d3;
+  background:#edf6ef;
+}
+.task-status-delayed {
+  color:#ad001b!important;
+  border-color:#f0c8d0;
+  background:#fbe8df!important;
+}
+.task-status-icon-spin {
+  transform-origin:50% 50%;
+  animation:xvstask-status-spin 1.8s linear infinite;
+}
+@keyframes xvstask-status-spin {
+  to { transform:rotate(360deg); }
+}
+.task-status-menu {
+  position:fixed;
+  z-index:10000;
+  display:grid;
+  gap:3px;
+  padding:5px;
+  border:1px solid #e5e5e0;
+  border-radius:13px;
+  background:#fff;
+  box-shadow:0 12px 34px rgba(25,32,26,.16),0 2px 7px rgba(25,32,26,.06);
+}
+.task-status-menu-item {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  min-width:0;
+  height:38px;
+  padding:0 10px;
+  border:0;
+  border-radius:9px;
+  background:#fff;
+  color:#30342f;
+  font:600 12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  text-align:left;
+  cursor:pointer;
+}
+.task-status-menu-item > span { flex:1; }
+.task-status-menu-item:hover,
+.task-status-menu-item:focus-visible { outline:0; background:#f5f6f3; }
+.task-status-menu-todo > svg:first-child { color:#6d756e; }
+.task-status-menu-in-progress > svg:first-child { color:#596fae; }
+.task-status-menu-completed > svg:first-child { color:#4e8a5c; }
+.task-status-menu-check { color:#4e8a5c; }
+.task-status-badge {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:34px;
+  padding:0 10px;
+  border:1px solid #e5e5e0;
+  border-radius:11px;
+  font-size:11px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.task-badges .task-status-control { width:140px; }
+.task-status-badge.task-status-todo {
+  color:#30342f;
+  border-color:#e5e5e0;
+  background:#fff;
+}
+.task-status-badge.task-status-in-progress {
+  color:#4d5f9b;
+  border-color:#d5def5;
+  background:#f0f3ff;
+}
+.task-status-badge.task-status-completed {
+  color:#3f7950;
+  border-color:#cfe3d3;
+  background:#edf6ef;
+}
+.task-status-badge.task-status-delayed {
+  color:#ad001b;
+  border-color:#f0c8d0;
+  background:#fbe8df;
+}
+.task-row-actions .task-status-control { width:136px; }
+.task-row-deadline .deadline-view-completed-task .deadline-icon {
+  color:#6f8b75;
+  background:#edf4ee;
+}
+.task-row-deadline .deadline-view-completed-task .deadline-copy strong,
+.task-row-deadline .deadline-view-completed-task .deadline-copy small {
+  color:#78877a;
+}
+.deadline-view-completed-task .deadline-copy small { font-size:9px; }
+@media (max-width:1180px) {
+  .task-row-actions .task-status-control { width:130px; }
+}
+@media (max-width:900px) {
+  .task-row-actions .task-status-control {
+    width:100%;
+    min-width:0;
+    flex:1 1 100%;
+  }
+}
+@media (max-width:650px) {
+  .task-row-actions .task-status-control {
+    width:auto;
+    min-width:0;
+    flex:1 1 auto;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .task-status-icon-spin { animation:none; }
+}
