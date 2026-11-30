@@ -225,6 +225,25 @@ function ConfirmDialog({config,onCancel,onConfirm}) {
 }
 
 
+function googleSignInErrorMessage(error) {
+  switch(error?.code) {
+    case "auth/popup-closed-by-user":
+      return "Google sign-in was closed before it finished. Please try again.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.";
+    case "auth/cancelled-popup-request":
+      return "A Google sign-in request is already in progress. Please wait a moment and try again.";
+    case "auth/unauthorized-domain":
+      return "Google sign-in is not enabled for this website. Please contact the workspace owner.";
+    case "auth/operation-not-allowed":
+      return "Google sign-in is currently unavailable. Please contact the workspace owner.";
+    default:
+      return error?.code?.startsWith("auth/")
+        ? "Google sign-in could not be completed. Please try again."
+        : error?.message || "Google sign-in could not be completed. Please try again.";
+  }
+}
+
 function Login({onLogin,onGoogleLogin,onPasswordReset,firebaseAuthEnabled=false}) {
   const [username,setUsername]=useState("");
   const [password,setPassword]=useState("");
@@ -259,13 +278,13 @@ function Login({onLogin,onGoogleLogin,onPasswordReset,firebaseAuthEnabled=false}
             await onGoogleLogin(await existing.user.getIdToken(true));
             return;
           } catch(linkError) {
-            setError(linkError.message||"Could not link this Google account. Check the password and try again.");
+            setError(googleSignInErrorMessage(linkError));
           }
         } else {
           setError("This Google email already has password sign-in. Enter its current password above, then choose Google again to link it.");
         }
       } else {
-        setError(err.message||"Google sign-in could not be completed.");
+        setError(googleSignInErrorMessage(err));
       }
       await firebaseSignOut(firebaseAuth).catch(()=>{});
     } finally { setGoogleBusy(false); }
@@ -280,7 +299,7 @@ function Login({onLogin,onGoogleLogin,onPasswordReset,firebaseAuthEnabled=false}
     setResetBusy(true);setError("");setResetMessage("");
     try {
       const result=await onPasswordReset(identifier);
-      setResetMessage(result.message||"If the account exists, Firebase will send a password reset email.");
+      setResetMessage(result.message||"If your account exists, you will receive a password reset email.");
     } catch(err) {
       setError(err.message);
     } finally { setResetBusy(false); }
