@@ -17,7 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { smartSortTasks } from "./taskOrdering.js";
 import { businessFaviconUrls } from "../businessWebsite.js";
-import { applyOverviewTaskFilters, filterOverviewTasks, getOverviewMetrics } from "./overviewDateFilter.js";
+import { applyBusinessTaskStatusFilter, applyOverviewTaskFilters, filterOverviewTasks, getOverviewMetrics } from "./overviewDateFilter.js";
 import { moveBusinessInOrder } from "./businessOrdering.js";
 import { RichTextEditor, RichTextView, taskDescriptionPlainText } from "./TaskRichText.jsx";
 import {
@@ -1722,7 +1722,7 @@ function App() {
   const businessFiltered=useMemo(()=>{
     let result=tasks.filter(t=>t.business_id===active);
     if(filters.category)result=result.filter(t=>t.category_id===filters.category);
-    if(filters.status)result=result.filter(t=>t.status===filters.status);
+    result=applyBusinessTaskStatusFilter(result,filters.status,today);
     if(filters.priority)result=result.filter(t=>t.priority===filters.priority);
     if(filters.deadlineState==="overdue")result=result.filter(t=>isOverdue(t,today));
     if(filters.deadlineState==="urgent")result=result.filter(t=>isDueSoon(t,today));
@@ -1899,7 +1899,7 @@ function App() {
             <div className="filters-title"><div><SlidersHorizontal size={16}/><strong>Filter tasks</strong></div><button onClick={clearFilters}>Clear all</button></div>
             <div className="filters-grid">
               <label className="filter-field"><span>Category</span><select value={filters.category} onChange={e=>setFilters(f=>({...f,category:e.target.value}))}><option value="">All categories</option>{categories.filter(c=>c.business_id===active).map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label>
-              <label className="filter-field"><span>Status</span><select value={filters.status} onChange={e=>setFilters(f=>({...f,status:e.target.value}))}><option value="">All statuses</option>{STATUSES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+              <label className="filter-field"><span>Status</span><select value={filters.status} onChange={e=>setFilters(f=>({...f,status:e.target.value}))}><option value="">All statuses</option><option value="delayed">Delayed</option>{STATUSES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
               <label className="filter-field"><span>Priority</span><select value={filters.priority} onChange={e=>setFilters(f=>({...f,priority:e.target.value}))}><option value="">All priorities</option>{PRIORITIES.map(p=><option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
               <label className="filter-field"><span>Deadline state</span><select value={filters.deadlineState} onChange={e=>setFilters(f=>({...f,deadlineState:e.target.value}))}><option value="">Any deadline</option><option value="overdue">Delayed</option><option value="urgent">Due within 2 days</option><option value="none">No deadline</option></select></label>
               <label className="filter-field"><span>Due from</span><input type="date" value={filters.dueFrom} onChange={e=>setFilters(f=>({...f,dueFrom:e.target.value}))}/></label>
