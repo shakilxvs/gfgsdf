@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeWhatsAppNotificationStatus } from "./src/whatsappNotificationStatus.js";
+import { mountXvstaskMcp } from "./src/xvstaskMcp.js";
 import { sanitizeTaskDescription, taskDescriptionToPlainText, taskDescriptionToWhatsApp } from "./src/taskRichText.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +55,7 @@ function safeEqual(a, b) {
   const right = Buffer.from(String(b));
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
-async function isAuthorizedTaskXvsSchedulerRequest(req) {
+async function isAuthorizedXvstaskSchedulerRequest(req) {
   const result = await pool.query(
     "SELECT token FROM whatsapp_gateway.scheduler_token WHERE id=true LIMIT 1"
   );
@@ -65,7 +66,7 @@ async function isAuthorizedTaskXvsSchedulerRequest(req) {
 function getCloudinaryClient() {
   const config=cloudinary.config();
   if(!config.cloud_name||!config.api_key||!config.api_secret) {
-    throw Object.assign(new Error("Cloudinary is not configured on the TaskXVS server. Add CLOUDINARY_URL in Render environment variables."),{status:503});
+    throw Object.assign(new Error("Cloudinary is not configured on the XVSTASK server. Add CLOUDINARY_URL in Render environment variables."),{status:503});
   }
   cloudinary.config({...config,secure:true});
   return cloudinary;
@@ -232,7 +233,7 @@ async function recordSystemActivity(event) {
     await pool.query(
       `INSERT INTO activity_log
        (actor_id,actor_username,actor_display_name,event_type,entity_type,entity_id,business_id,title,details)
-       VALUES (NULL,'taskxvs-system','TaskXVS system',$1,$2,$3,$4,$5,$6::jsonb)`,
+       VALUES (NULL,'taskxvs-system','XVSTASK system',$1,$2,$3,$4,$5,$6::jsonb)`,
       [event.event_type,event.entity_type,event.entity_id?String(event.entity_id):null,
        event.business_id?String(event.business_id):null,event.title||"Automatic workspace event",
        JSON.stringify(event.details||{})]
@@ -434,7 +435,7 @@ async function getWhatsAppGatewayStatus() {
     ? String(row.last_error).slice("RECONNECT_READY:".length).trim()
     : (row.last_error||"");
   const lastError=row.status==="logged_out"&&/Stream Errored \\(conflict\\)/i.test(storedError)
-    ? "WhatsApp session conflict. Another linked session replaced this connection. Close any other active TaskXVS worker, then choose Reconnect WhatsApp to create a fresh QR code."
+    ? "WhatsApp session conflict. Another linked session replaced this connection. Close any other active XVSTASK worker, then choose Reconnect WhatsApp to create a fresh QR code."
     : storedError;
   return {
     status:effectiveStatus,
@@ -458,9 +459,9 @@ async function sendBusinessNotification(business,event,task){
  const status=event==="Task delayed"?"Delayed":task.status==="done"?"Done":task.status==="in_progress"?"In progress":"To do",subject=`[${business.name}] ${event}: ${task.title}`;
  const descriptionHtml=sanitizeTaskDescription(task.description);
  const descriptionText=taskDescriptionToPlainText(task.description);
- const text=[`TASKXVS · ${event}`,intro,`Business: ${business.name}`,`Task: ${task.title}`,`Deadline: ${deadline}`,`Status: ${status}`,`Priority: ${task.priority||"normal"}`,descriptionText,task.completion_note?`Completion note: ${task.completion_note}`:"","https://task.shakilxvs.com"].filter(Boolean).join("\n\n");
+ const text=[`XVSTASK · ${event}`,intro,`Business: ${business.name}`,`Task: ${task.title}`,`Deadline: ${deadline}`,`Status: ${status}`,`Priority: ${task.priority||"normal"}`,descriptionText,task.completion_note?`Completion note: ${task.completion_note}`:"","https://task.shakilxvs.com"].filter(Boolean).join("\n\n");
  const accent=event==="Task delayed"?"#e60023":event==="Task done"?"#287044":"#333333";
- const html=`<!doctype html><html><body style="margin:0;padding:28px 12px;background:#f5f5f3;font-family:Arial,sans-serif;color:#171717"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:auto;background:#fff;border:1px solid #e7e7e3;border-radius:18px"><tr><td style="padding:22px 26px;border-bottom:1px solid #eee"><b style="display:inline-block;padding:9px 12px;background:#e60023;color:white;border-radius:9px">X</b><b style="padding-left:10px;letter-spacing:2px">TASKXVS</b><span style="float:right;color:#777;font-size:12px;padding-top:10px">${esc(business.name)}</span></td></tr><tr><td style="padding:30px 26px"><span style="font-size:11px;font-weight:bold;letter-spacing:1px;color:${accent}">${esc(event.toUpperCase())}</span><h1 style="font-size:26px;line-height:1.2;margin:14px 0 8px">${esc(event)}</h1><p style="font-size:14px;line-height:1.6;color:#666;margin:0 0 22px">${esc(intro)}</p><div style="padding:19px;border:1px solid #e8e8e4;border-radius:13px"><small style="color:#888">TASK</small><h2 style="font-size:19px;margin:8px 0">${esc(task.title)}</h2>${descriptionHtml?`<div style="font-size:13px;line-height:1.6;color:#666;margin-top:10px">${descriptionHtml}</div>`:""}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #eee;margin-top:16px"><tr><td style="padding-top:12px;color:#888;font-size:11px">DEADLINE</td><td align="right" style="padding-top:12px;font-size:12px;font-weight:bold">${esc(deadline)}</td></tr><tr><td style="padding-top:10px;color:#888;font-size:11px">STATUS</td><td align="right" style="padding-top:10px;font-size:12px;font-weight:bold">${esc(status)}</td></tr><tr><td style="padding-top:10px;color:#888;font-size:11px">PRIORITY</td><td align="right" style="padding-top:10px;font-size:12px;font-weight:bold;text-transform:capitalize">${esc(task.priority||"normal")}</td></tr></table>${task.completion_note?`<p style="margin:16px 0 0;padding:13px;background:#f3f6f2;border-radius:9px;font-size:13px;line-height:1.6"><b>Completion note</b><br>${esc(task.completion_note)}</p>`:""}</div><p style="margin:24px 0"><a href="https://taskxvs.onrender.com" style="display:inline-block;padding:13px 20px;border-radius:999px;background:#e60023;color:#fff;text-decoration:none;font-weight:bold;font-size:13px">Open TaskXVS →</a></p></td></tr><tr><td style="padding:18px 26px;background:#fafaf9;border-top:1px solid #eee;color:#888;font-size:11px">Notifications are enabled for ${esc(business.name)}.<br>TaskXVS notifications</td></tr></table></body></html>`;
+ const html=`<!doctype html><html><body style="margin:0;padding:28px 12px;background:#f5f5f3;font-family:Arial,sans-serif;color:#171717"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:auto;background:#fff;border:1px solid #e7e7e3;border-radius:18px"><tr><td style="padding:22px 26px;border-bottom:1px solid #eee"><b style="display:inline-block;padding:9px 12px;background:#e60023;color:white;border-radius:9px">X</b><b style="padding-left:10px;letter-spacing:2px">XVSTASK</b><span style="float:right;color:#777;font-size:12px;padding-top:10px">${esc(business.name)}</span></td></tr><tr><td style="padding:30px 26px"><span style="font-size:11px;font-weight:bold;letter-spacing:1px;color:${accent}">${esc(event.toUpperCase())}</span><h1 style="font-size:26px;line-height:1.2;margin:14px 0 8px">${esc(event)}</h1><p style="font-size:14px;line-height:1.6;color:#666;margin:0 0 22px">${esc(intro)}</p><div style="padding:19px;border:1px solid #e8e8e4;border-radius:13px"><small style="color:#888">TASK</small><h2 style="font-size:19px;margin:8px 0">${esc(task.title)}</h2>${descriptionHtml?`<div style="font-size:13px;line-height:1.6;color:#666;margin-top:10px">${descriptionHtml}</div>`:""}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-top:1px solid #eee;margin-top:16px"><tr><td style="padding-top:12px;color:#888;font-size:11px">DEADLINE</td><td align="right" style="padding-top:12px;font-size:12px;font-weight:bold">${esc(deadline)}</td></tr><tr><td style="padding-top:10px;color:#888;font-size:11px">STATUS</td><td align="right" style="padding-top:10px;font-size:12px;font-weight:bold">${esc(status)}</td></tr><tr><td style="padding-top:10px;color:#888;font-size:11px">PRIORITY</td><td align="right" style="padding-top:10px;font-size:12px;font-weight:bold;text-transform:capitalize">${esc(task.priority||"normal")}</td></tr></table>${task.completion_note?`<p style="margin:16px 0 0;padding:13px;background:#f3f6f2;border-radius:9px;font-size:13px;line-height:1.6"><b>Completion note</b><br>${esc(task.completion_note)}</p>`:""}</div><p style="margin:24px 0"><a href="https://taskxvs.onrender.com" style="display:inline-block;padding:13px 20px;border-radius:999px;background:#e60023;color:#fff;text-decoration:none;font-weight:bold;font-size:13px">Open XVSTASK →</a></p></td></tr><tr><td style="padding:18px 26px;background:#fafaf9;border-top:1px solid #eee;color:#888;font-size:11px">Notifications are enabled for ${esc(business.name)}.<br>XVSTASK notifications</td></tr></table></body></html>`;
  try {
   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${RESEND_API_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({from:RESEND_FROM,to,subject,html,text})});
   if(!response.ok){console.error("Task notification email failed:",response.status,(await response.text()).slice(0,500));return false;}
@@ -468,7 +469,7 @@ async function sendBusinessNotification(business,event,task){
  } catch(error){console.error("Task notification email error:",error.message);return false;}
 }
 async function sendResendEmail(payload,idempotencyKey){
-  if(!RESEND_API_KEY||!RESEND_FROM)throw new Error("Resend is not configured for TaskXVS.");
+  if(!RESEND_API_KEY||!RESEND_FROM)throw new Error("Resend is not configured for XVSTASK.");
   const response=await fetch("https://api.resend.com/emails",{
     method:"POST",
     headers:{
@@ -567,12 +568,12 @@ async function sendOwnerActivityEmail(auth,event,activityId){
     const eventLabel=ACTIVITY_EMAIL_LABELS[event.event_type]||String(event.event_type||"Workspace updated").replaceAll("_"," ").replace(/^./,x=>x.toUpperCase());
     const businessName=business?.name||"Workspace";
     const when=new Intl.DateTimeFormat("en-US",{timeZone:prefs.timezone,dateStyle:"medium",timeStyle:"short"}).format(new Date());
-    const subject=`[TaskXVS] ${businessName} · ${eventLabel}`.slice(0,180);
+    const subject=`[XVSTASK] ${businessName} · ${eventLabel}`.slice(0,180);
     const esc=escapeHtml;
     const rows=changes.slice(0,14).map(item=>`<tr><td style="padding:11px 12px;border-bottom:1px solid #eee;color:#68716a;font-size:12px;width:31%">${esc(item.label)}</td><td style="padding:11px 12px;border-bottom:1px solid #eee;color:#777;font-size:12px">${item.before?esc(item.before)+" &nbsp;→&nbsp; ":""}<b style="color:#222">${esc(item.after)}</b></td></tr>`).join("");
     const note=details.note?String(details.note):"";
     const text=[
-      `TASKXVS · ${eventLabel}`,
+      `XVSTASK · ${eventLabel}`,
       `Business: ${businessName}`,
       `Changed by: ${actorName} (@${actorUsername})`,
       `Action: ${event.title||eventLabel}`,
@@ -584,7 +585,7 @@ async function sendOwnerActivityEmail(auth,event,activityId){
     const businessUrl=business?.id?`https://task.shakilxvs.com/?business=${encodeURIComponent(business.id)}`:"https://task.shakilxvs.com";
     const html=`<!doctype html><html><body style="margin:0;padding:30px 12px;background:#f4f4f1;font-family:Arial,sans-serif;color:#171717">
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:auto;background:#fff;border:1px solid #e5e5e0;border-radius:18px;overflow:hidden">
-        <tr><td style="padding:22px 26px;border-bottom:1px solid #eee"><b style="display:inline-block;padding:9px 11px;border-radius:9px;background:#e60023;color:#fff">✓</b><b style="margin-left:10px;letter-spacing:2px">TASKXVS</b><span style="float:right;color:#888;font-size:12px;padding-top:10px">${esc(businessName)}</span></td></tr>
+        <tr><td style="padding:22px 26px;border-bottom:1px solid #eee"><b style="display:inline-block;padding:9px 11px;border-radius:9px;background:#e60023;color:#fff">✓</b><b style="margin-left:10px;letter-spacing:2px">XVSTASK</b><span style="float:right;color:#888;font-size:12px;padding-top:10px">${esc(businessName)}</span></td></tr>
         <tr><td style="padding:29px 26px">
           <span style="font-size:10px;font-weight:700;letter-spacing:1.4px;color:#b85a35">WORKSPACE ACTIVITY</span>
           <h1 style="margin:12px 0 8px;font-size:25px;line-height:1.2">${esc(eventLabel)}</h1>
@@ -596,7 +597,7 @@ async function sendOwnerActivityEmail(auth,event,activityId){
           </div>
           ${rows?'<div style="border:1px solid #eaeae6;border-radius:12px;overflow:hidden"><div style="padding:12px 13px;background:#fafaf8;font-size:10px;font-weight:700;letter-spacing:1px;color:#8b8b83">WHAT CHANGED</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0">'+rows+'</table></div>':""}
           ${note?'<div style="margin-top:16px;padding:13px 15px;background:#f7f8f5;border-radius:10px;color:#555;font-size:12px;line-height:1.6"><b>Note</b><br>'+esc(note)+'</div>':""}
-          <p style="margin:24px 0 0"><a href="${businessUrl}" style="display:inline-block;padding:12px 19px;border-radius:999px;background:#e60023;color:#fff;text-decoration:none;font-size:12px;font-weight:700">Open TaskXVS</a></p>
+          <p style="margin:24px 0 0"><a href="${businessUrl}" style="display:inline-block;padding:12px 19px;border-radius:999px;background:#e60023;color:#fff;text-decoration:none;font-size:12px;font-weight:700">Open XVSTASK</a></p>
         </td></tr>
         <tr><td style="padding:17px 26px;background:#fafaf8;border-top:1px solid #eee;color:#999;font-size:10px;line-height:1.5">You receive this owner-only activity email because workspace activity notifications are enabled in My account.</td></tr>
       </table></body></html>`;
@@ -625,23 +626,23 @@ function buildDeadlineReminderEmail(tasks,prefs,daysBefore,sendDate,dueDate){
       <div style="padding:13px 15px;background:#fafaf8;font-size:12px;font-weight:700">${esc(group.name)} <span style="float:right;color:#888;font-weight:500">${group.tasks.length} task${group.tasks.length===1?"":"s"}</span></div>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${items}</table></div>`;
   }).join("");
-  const subject=`[TaskXVS] ${daysBefore} day${daysBefore===1?"":"s"} left · ${tasks.length} deadline task${tasks.length===1?"":"s"}`;
+  const subject=`[XVSTASK] ${daysBefore} day${daysBefore===1?"":"s"} left · ${tasks.length} deadline task${tasks.length===1?"":"s"}`;
   const text=[
-    "TASKXVS · DEADLINE REMINDER",
+    "XVSTASK · DEADLINE REMINDER",
     `${tasks.length} open task(s) are due ${dayLabel}.`,
     `Deadline: ${formatIsoDate(dueDate,prefs.timezone)}`,
     ...[...groups.values()].flatMap(group=>[`\n${group.name}`,...group.tasks.map(task=>`• ${task.title} | ${task.status} | ${task.priority}${task.description?" | "+taskDescriptionToPlainText(task.description):""}`)]),
-    "Open TaskXVS: https://task.shakilxvs.com"
+    "Open XVSTASK: https://task.shakilxvs.com"
   ].join("\n");
   const html=`<!doctype html><html><body style="margin:0;padding:28px 12px;background:#f4f4f1;font-family:Arial,sans-serif;color:#171717">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:auto;background:#fff;border:1px solid #e6e6e1;border-radius:18px;overflow:hidden">
-      <tr><td style="padding:22px 26px;border-bottom:1px solid #eee"><b style="display:inline-block;padding:9px 11px;border-radius:9px;background:#e60023;color:#fff">✓</b><b style="margin-left:10px;letter-spacing:2px">TASKXVS</b><span style="float:right;color:#888;font-size:11px;padding-top:10px">OWNER REMINDER</span></td></tr>
+      <tr><td style="padding:22px 26px;border-bottom:1px solid #eee"><b style="display:inline-block;padding:9px 11px;border-radius:9px;background:#e60023;color:#fff">✓</b><b style="margin-left:10px;letter-spacing:2px">XVSTASK</b><span style="float:right;color:#888;font-size:11px;padding-top:10px">OWNER REMINDER</span></td></tr>
       <tr><td style="padding:28px 26px">
         <span style="font-size:10px;letter-spacing:1.4px;font-weight:700;color:#bd713c">DEADLINE APPROACHING</span>
         <h1 style="margin:12px 0 7px;font-size:27px;line-height:1.2">${daysBefore} day${daysBefore===1?"":"s"} left</h1>
         <p style="margin:0;color:#777;font-size:13px;line-height:1.6">${tasks.length} open task${tasks.length===1?"":"s"} across your businesses are due ${dayLabel}, on <b style="color:#333">${esc(formatIsoDate(dueDate,prefs.timezone))}</b>.</p>
         ${businessSections}
-        <p style="margin:24px 0 0"><a href="https://task.shakilxvs.com" style="display:inline-block;padding:12px 19px;border-radius:999px;background:#e60023;color:#fff;text-decoration:none;font-size:12px;font-weight:700">Open TaskXVS</a></p>
+        <p style="margin:24px 0 0"><a href="https://task.shakilxvs.com" style="display:inline-block;padding:12px 19px;border-radius:999px;background:#e60023;color:#fff;text-decoration:none;font-size:12px;font-weight:700">Open XVSTASK</a></p>
         <p style="margin:18px 0 0;color:#999;font-size:10px">Reminder date: ${esc(formatIsoDate(sendDate,prefs.timezone))} · Time zone: ${esc(prefs.timezone)}</p>
       </td></tr>
       <tr><td style="padding:16px 26px;background:#fafaf8;border-top:1px solid #eee;color:#999;font-size:10px">Private owner reminder. This email is sent only to your configured owner email address.</td></tr>
@@ -787,7 +788,7 @@ async function sendBusinessWhatsAppNotification(businessId,event,task) {
       priority.emoji+" *Priority:* "+priority.label,
       "📅 *Deadline:* "+deadline,
       "",
-      "↗️ *Open task in TaskXVS:*\n"+taskUrl
+      "↗️ *Open task in XVSTASK:*\n"+taskUrl
     ].filter(line=>line!==null&&line!==undefined).join("\n");
 
     for(const recipient of unique.values()){
@@ -923,7 +924,7 @@ app.post("/api/admin/whatsapp/reconnect",requireAuth,requireOwner,async(req,res,
     await client.query("DELETE FROM whatsapp_gateway.auth_kv");
     await client.query(
       "UPDATE whatsapp_gateway.gateway_state SET status='disconnected',qr_data_url=NULL,phone_number=NULL,last_seen_at=NULL,last_error=$1,updated_at=now() WHERE id=true",
-      ["RECONNECT_READY:Previous WhatsApp login cleared. Start the TaskXVS WhatsApp worker workflow to generate a fresh QR code."]
+      ["RECONNECT_READY:Previous WhatsApp login cleared. Start the XVSTASK WhatsApp worker workflow to generate a fresh QR code."]
     );
     await client.query("COMMIT");
     transactionOpen=false;
@@ -931,7 +932,7 @@ app.post("/api/admin/whatsapp/reconnect",requireAuth,requireOwner,async(req,res,
     const state=await getWhatsAppGatewayStatus();
     res.set("Cache-Control","no-store").json({
       ...state,
-      message:"The previous WhatsApp login was cleared. Start the TaskXVS WhatsApp worker workflow to generate a fresh QR code."
+      message:"The previous WhatsApp login was cleared. Start the XVSTASK WhatsApp worker workflow to generate a fresh QR code."
     });
   }catch(error){
     if(transactionOpen&&client)await client.query("ROLLBACK").catch(()=>{});
@@ -948,7 +949,7 @@ app.post("/api/admin/whatsapp/test",requireAuth,requireOwner,async(req,res,next)
       return res.status(400).json({error:"Save your WhatsApp number and enable notification opt-in under My account first."});
     }
     const message=[
-      "🟢 *TASKXVS connection test*",
+      "🟢 *XVSTASK connection test*",
       "",
       "Your WhatsApp sender is connected and ready to send task notifications.",
       "",
@@ -1366,7 +1367,7 @@ app.post("/api/tasks/:id/attachments",requireAuth,express.raw({type:"application
       const stream=client.uploader.upload_stream({
         resource_type:file.resourceType,
         type:"authenticated",
-        asset_folder:"TaskXVS/Task Attachments",
+        asset_folder:"XVSTASK/Task Attachments",
         public_id:publicId,
         display_name:file.fileName,
         filename_override:file.fileName,
@@ -1533,7 +1534,7 @@ app.delete("/api/tasks/:id",requireAuth,async(req,res,next)=>{
 
 app.post("/api/internal/notifications/whatsapp-status",async(req,res,next)=>{
   try{
-    if(!await isAuthorizedTaskXvsSchedulerRequest(req)){
+    if(!await isAuthorizedXvstaskSchedulerRequest(req)){
       return res.status(401).json({error:"Scheduler authorization failed."});
     }
 
@@ -1562,7 +1563,7 @@ app.post("/api/internal/notifications/whatsapp-status",async(req,res,next)=>{
 
 app.post("/api/internal/notifications/deadlines",async(req,res,next)=>{
   try{
-    if(!await isAuthorizedTaskXvsSchedulerRequest(req)){
+    if(!await isAuthorizedXvstaskSchedulerRequest(req)){
       return res.status(401).json({error:"Scheduler authorization failed."});
     }
     await checkOwnerDeadlineReminders();
@@ -1573,6 +1574,7 @@ app.get("/api/health",async(_req,res)=>{
   try{await pool.query("SELECT 1");res.json({ok:true,service:"taskxvs",emailReady:Boolean(RESEND_API_KEY&&RESEND_FROM),cloudinaryReady:cloudinaryIsConfigured()});}
   catch{res.status(503).json({ok:false});}
 });
+mountXvstaskMcp(app,{pool,recordSystemActivity});
 app.use(express.static(path.join(__dirname,"dist"),{index:false,maxAge:"1h"}));
 app.get("*",(_req,res)=>{
   const index=path.join(__dirname,"dist","index.html");
@@ -1584,7 +1586,7 @@ app.use((err,_req,res,_next)=>{
   res.status(err.status||500).json({error:err.status?err.message:"Something went wrong. Please try again."});
 });
 initDatabase().then(()=>{
-  app.listen(PORT,"0.0.0.0",()=>console.log(`TaskXVS listening on ${PORT}`));
+  app.listen(PORT,"0.0.0.0",()=>console.log(`XVSTASK listening on ${PORT}`));
   checkDelayedTaskNotifications().catch(error=>console.error("Delayed task check failed:",error.message));
   checkOwnerDeadlineReminders().catch(error=>console.error("Owner deadline reminder check failed:",error.message));
   const delayedTimer=setInterval(()=>{

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeWhatsAppNotificationStatus } from "../src/whatsappNotificationStatus.js";
-import { postTaskXvsInternal } from "../whatsapp-worker/internal-api.js";
+import { postXvstaskInternal } from "../whatsapp-worker/internal-api.js";
 
 test("normalizes valid queued, sent, and failed notification updates", () => {
   assert.deepEqual(
@@ -45,7 +45,7 @@ test("bounds external IDs and failure text", () => {
 test("retries a transient TaskXVS server error and succeeds", async () => {
   let calls = 0;
   const waits = [];
-  const result = await postTaskXvsInternal({
+  const result = await postXvstaskInternal({
     baseUrl: "https://task.shakilxvs.com",
     path: "/api/internal/notifications/whatsapp-status",
     token: "test-secret",
@@ -65,7 +65,7 @@ test("retries a transient TaskXVS server error and succeeds", async () => {
 test("does not retry authentication or validation failures", async () => {
   let calls = 0;
   await assert.rejects(
-    postTaskXvsInternal({
+    postXvstaskInternal({
       baseUrl: "https://task.shakilxvs.com",
       path: "/api/internal/notifications/whatsapp-status",
       token: "test-secret",
@@ -83,7 +83,7 @@ test("does not retry authentication or validation failures", async () => {
 test("retries transient network failures up to the configured limit", async () => {
   let calls = 0;
   await assert.rejects(
-    postTaskXvsInternal({
+    postXvstaskInternal({
       baseUrl: "https://task.shakilxvs.com",
       path: "/api/internal/notifications/whatsapp-status",
       token: "test-secret",
@@ -101,7 +101,7 @@ test("retries transient network failures up to the configured limit", async () =
 
 test("requires an internal scheduler token", async () => {
   await assert.rejects(
-    postTaskXvsInternal({
+    postXvstaskInternal({
       baseUrl: "https://task.shakilxvs.com",
       path: "/api/internal/notifications/whatsapp-status",
       token: "",

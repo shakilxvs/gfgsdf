@@ -1,5 +1,5 @@
 {
-  "name": "shlomo-task-manager",
+  "name": "xvstask",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -22,13 +22,17 @@
     "exceljs": "^4.4.0",
     "pptx-browser": "^4.1.5",
     "xls-reader": "^0.7.0",
-    "sanitize-html": "^2.18.2"
+    "sanitize-html": "^2.18.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.7"
+    "vite": "^6.0.7",
+    "@modelcontextprotocol/client": "^2.4.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   }
 }

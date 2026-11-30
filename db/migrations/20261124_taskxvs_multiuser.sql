@@ -1,5 +1,5 @@
--- TaskXVS multi-user, permission, and notification migration.
--- Safe to apply to an existing Shlomo Tasks database.
+-- XVSTASK multi-user, permission, and notification migration.
+-- Safe to apply to an existing XVSTASK database.
 
 ALTER TABLE businesses
   ADD COLUMN IF NOT EXISTS notification_email text,
@@ -30,12 +30,12 @@ CREATE TABLE IF NOT EXISTS business_assignments (
 );
 CREATE INDEX IF NOT EXISTS business_assignments_business_idx ON business_assignments (business_id);
 
-CREATE OR REPLACE FUNCTION shlomo_touch_users_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION xvstask_touch_users_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN NEW.updated_at=now(); RETURN NEW; END; $$;
 DROP TRIGGER IF EXISTS users_touch ON users;
-CREATE TRIGGER users_touch BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION shlomo_touch_users_updated_at();
+CREATE TRIGGER users_touch BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION xvstask_touch_users_updated_at();
 
-CREATE OR REPLACE FUNCTION shlomo_seed_business_categories() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION xvstask_seed_business_categories() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO categories (business_id,name,icon,color,position) VALUES
   (NEW.id,'Shopify','shopping-bag','#4f7b65',1),
@@ -76,7 +76,7 @@ END; $$;
 
 DROP TRIGGER IF EXISTS businesses_seed_categories ON businesses;
 CREATE TRIGGER businesses_seed_categories AFTER INSERT ON businesses
-FOR EACH ROW EXECUTE FUNCTION shlomo_seed_business_categories();
+FOR EACH ROW EXECUTE FUNCTION xvstask_seed_business_categories();
 
 INSERT INTO categories (business_id,name,icon,color,position)
 SELECT b.id,c.name,c.icon,c.color,c.position
