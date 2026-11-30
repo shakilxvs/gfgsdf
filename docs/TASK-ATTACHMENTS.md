@@ -1,6 +1,6 @@
 # Task attachments (Cloudinary)
 
-TaskXVS stores task attachment files in the connected Cloudinary product environment and stores only attachment metadata and Cloudinary identifiers in the dedicated TaskXVS PostgreSQL database.
+XVSTASK stores task attachment files in the connected Cloudinary product environment and stores only attachment metadata and Cloudinary identifiers in the dedicated XVSTASK PostgreSQL database.
 
 ## Supported files and limits
 
@@ -24,11 +24,11 @@ The API checks the filename extension, declared MIME type and file signature. Do
 
 ## Cloudinary storage and access
 
-- Cloudinary folder: `TaskXVS/Task Attachments`.
+- Cloudinary folder: `XVSTASK/Task Attachments`.
 - Images use Cloudinary resource type `image`; office files and other documents use `raw`.
 - Upload delivery type is `authenticated`, not public `upload`.
 - The browser never receives Cloudinary API credentials.
-- TaskXVS checks the user's session and task/business access before generating a 10-minute signed private download URL.
+- XVSTASK checks the user's session and task/business access before generating a 10-minute signed private download URL.
 - Attachment upload uses the server-side Cloudinary SDK and stores the immutable Cloudinary asset ID, public ID, resource type, delivery type, file format, filename, MIME type and size.
 - Attachments are uploaded with backups disabled so deleting them does not intentionally retain a backup copy.
 
@@ -41,7 +41,7 @@ Cloudinary docs:
 
 Deleting one attachment removes the Cloudinary asset first, then deletes its database metadata row.
 
-Deleting a task removes all its Cloudinary assets first. If Cloudinary cannot confirm the deletion of every attachment, TaskXVS keeps the task and returns an error rather than silently leaving orphaned attachment records. A retry is safe: Cloudinary's `not found` result is treated as already deleted. Once remote cleanup succeeds, deleting the task cascades its attachment metadata rows.
+Deleting a task removes all its Cloudinary assets first. If Cloudinary cannot confirm the deletion of every attachment, XVSTASK keeps the task and returns an error rather than silently leaving orphaned attachment records. A retry is safe: Cloudinary's `not found` result is treated as already deleted. Once remote cleanup succeeds, deleting the task cascades its attachment metadata rows.
 
 Marking a task Done does **not** delete or archive any attachment. Only explicit attachment removal or task deletion triggers Cloudinary cleanup.
 
@@ -77,7 +77,7 @@ It contains the attachment metadata, not file bytes. The `task_id` foreign key c
 ## Task details preview
 
 The Task details modal renders all attachments without requiring the user to enter Edit task:
-- Image files use the authenticated TaskXVS download endpoint as an inline image preview. The endpoint verifies the current user and task/business access, then redirects to a short-lived signed Cloudinary URL.
+- Image files use the authenticated XVSTASK download endpoint as an inline image preview. The endpoint verifies the current user and task/business access, then redirects to a short-lived signed Cloudinary URL.
 - Non-image documents appear as filename/size cards with a download link.
 - This presentation is also available for completed tasks because task attachment metadata remains in the workspace bootstrap response.
 
@@ -97,10 +97,10 @@ Preview support:
 
 Spreadsheet previews are intentionally capped to the first 300 rows and 24 columns to protect browser memory and keep the modal responsive. The original file remains downloadable. PowerPoint preview is capped to 60 slides.
 
-Older binary Word `.doc` and PowerPoint `.ppt` files are not currently rendered in-browser. The viewer explains this and keeps the original Download action available; save these files as DOCX/PPTX to preview them in TaskXVS.
+Older binary Word `.doc` and PowerPoint `.ppt` files are not currently rendered in-browser. The viewer explains this and keeps the original Download action available; save these files as DOCX/PPTX to preview them in XVSTASK.
 
 ### Preview security
 
-The `/api/tasks/:id/attachments/:attachmentId/preview` endpoint requires a TaskXVS session and read access to the task's business. It retrieves the authenticated Cloudinary asset server-side and streams the bytes back with the stored MIME type and inline content disposition. Cloudinary signed URLs and credentials are never exposed to the browser. The preview response is private and non-cacheable.
+The `/api/tasks/:id/attachments/:attachmentId/preview` endpoint requires a XVSTASK session and read access to the task's business. It retrieves the authenticated Cloudinary asset server-side and streams the bytes back with the stored MIME type and inline content disposition. Cloudinary signed URLs and credentials are never exposed to the browser. The preview response is private and non-cacheable.
 
 The browser uses local rendering libraries for Office formats. Document contents are not sent to Google Docs, Microsoft Office Online, or another public preview service.
