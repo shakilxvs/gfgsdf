@@ -1064,6 +1064,7 @@ app.get("/api/bootstrap", requireAuth, async (req, res, next) => {
       businesses: businessRows, categories: categories.rows, tasks: tasksWithAttachments,
       user: req.auth,
       emailConfigured: Boolean(RESEND_API_KEY && RESEND_FROM),
+      firebaseAuthEnabled: FIREBASE_AUTH_ENABLED,
       whatsappConfigured: whatsapp.connected,
       cloudinaryConfigured: cloudinaryIsConfigured()
     });
