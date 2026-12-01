@@ -2,6 +2,12 @@ name: TaskXVS Free WhatsApp Cloud Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - taskxvs-production
+    paths:
+      - "whatsapp-worker/**"
+      - ".github/workflows/taskxvs-whatsapp-worker.yml"
 
 permissions:
   actions: write
@@ -9,7 +15,7 @@ permissions:
 
 concurrency:
   group: taskxvs-whatsapp-cloud-worker
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   whatsapp-worker:
@@ -35,6 +41,8 @@ jobs:
       - name: Check out TaskXVS
         if: steps.config.outputs.configured == 'true'
         uses: actions/checkout@v4
+        with:
+          ref: taskxvs-production
 
       - name: Set up Node.js
         if: steps.config.outputs.configured == 'true'
