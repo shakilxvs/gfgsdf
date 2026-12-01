@@ -52,6 +52,7 @@ jobs:
       - name: Check WhatsApp worker syntax
         run: |
           node --check whatsapp-worker/worker.js
+          node --check whatsapp-worker/version.js
           node --check whatsapp-worker/handoff.js
           node --check whatsapp-worker/watchdog.js
 

@@ -13,6 +13,7 @@ import pino from "pino";
 import QRCode from "qrcode";
 import { postTaskXvsInternal } from "./internal-api.js";
 import { dispatchWorkerSuccessor } from "./handoff.js";
+import { resolveWhatsAppVersion } from "./version.js";
 
 const DATABASE_URL = process.env.DATABASE_URL;
 const RUN_MINUTES = Math.max(10, Number(process.env.WHATSAPP_WORKER_MINUTES || 345));
@@ -30,6 +31,38 @@ if (!DATABASE_URL) {
 }
 
 let successorHandoffPromise = null;
+const WHATSAPP_VERSION_CACHE_MS = 6 * 60 * 60 * 1000;
+let cachedWhatsAppVersion = null;
+let cachedWhatsAppVersionAt = 0;
+let whatsappVersionLookup = null;
+
+async function getWhatsAppVersion() {
+  if (cachedWhatsAppVersion && Date.now() - cachedWhatsAppVersionAt < WHATSAPP_VERSION_CACHE_MS) {
+    return cachedWhatsAppVersion;
+  }
+  if (whatsappVersionLookup) return whatsappVersionLookup;
+
+  whatsappVersionLookup = resolveWhatsAppVersion({
+    fetchRepositoryVersion: fetchLatestBaileysVersion
+  }).then(result => {
+    // Cache failed lookups briefly, but never cache them for the full six-hour
+    // session. A 405 disconnect explicitly clears this cache for an immediate refresh.
+    cachedWhatsAppVersion = result;
+    cachedWhatsAppVersionAt = Date.now() - (
+      result.version ? 0 : WHATSAPP_VERSION_CACHE_MS - 30_000
+    );
+    return result;
+  }).finally(() => {
+    whatsappVersionLookup = null;
+  });
+
+  return whatsappVersionLookup;
+}
+
+function invalidateWhatsAppVersionCache() {
+  cachedWhatsAppVersion = null;
+  cachedWhatsAppVersionAt = 0;
+}
 
 function queueSuccessorWorker() {
   if (successorHandoffPromise) return successorHandoffPromise;
@@ -381,16 +414,24 @@ async function processQueue(socket, isConnected) {
 async function runSocketSession() {
   const auth = await createPostgresAuthState();
   let connected = false;
+  let opened = false;
   let closed = false;
   let loggedOut = false;
+  let disconnectCode = null;
   let socket;
 
-  let version;
-  try {
-    const latest = await fetchLatestBaileysVersion();
-    if (latest?.version) version = latest.version;
-  } catch {
-    logger.warn("Could not fetch the newest WhatsApp Web version. Using the library default.");
+  const versionResult = await getWhatsAppVersion();
+  const version = versionResult.version || undefined;
+  if (version) {
+    logger.info(
+      { version, source: versionResult.source },
+      "Resolved WhatsApp Web client version"
+    );
+  } else {
+    logger.warn(
+      { source: versionResult.source, warning: versionResult.warning },
+      "No remote WhatsApp Web version was available; using the bundled Baileys default"
+    );
   }
 
   await updateGateway("connecting");
@@ -422,6 +463,7 @@ async function runSocketSession() {
       }
       if (update.connection === "open") {
         connected = true;
+        opened = true;
         await updateGateway("connected", {
           phone_number: String(socket.user?.id || "").split(":")[0].replace(/\D/g, "")
         });
@@ -429,14 +471,35 @@ async function runSocketSession() {
       if (update.connection === "close") {
         connected = false;
         closed = true;
-        const code = update.lastDisconnect?.error?.output?.statusCode;
+        const disconnectError = update.lastDisconnect?.error;
+        const code = disconnectError?.output?.statusCode;
+        disconnectCode = Number.isInteger(code) ? code : null;
         const sessionConflict = code === DisconnectReason.connectionReplaced;
         loggedOut = code === DisconnectReason.loggedOut || sessionConflict;
+
+        logger.error({
+          code: disconnectCode,
+          reason: disconnectError?.data?.reason || null,
+          location: disconnectError?.data?.location || null,
+          message: disconnectError?.message || "WhatsApp connection closed.",
+          version: version || null,
+          versionSource: versionResult.source
+        }, "WhatsApp socket disconnected");
+
+        if (code === 405) {
+          invalidateWhatsAppVersionCache();
+        }
+
         const disconnectMessage = sessionConflict
           ? "WhatsApp session conflict: another linked session replaced this worker. Automatic retries are stopped to prevent a reconnect loop. Close any other active TaskXVS worker, then use Reconnect WhatsApp in owner Settings."
           : code === DisconnectReason.loggedOut
             ? "WhatsApp sender was logged out or unlinked from the phone. Use Reconnect WhatsApp in owner Settings to create a fresh QR login."
-            : (update.lastDisconnect?.error?.message || "WhatsApp connection closed.");
+            : code === 405
+              ? `WhatsApp rejected client version ${version?.join(".") || "unknown"} (HTTP 405). The worker will refresh the live WhatsApp Web version and retry.`
+              : code
+                ? `WhatsApp connection closed (code ${code}): ${disconnectError?.message || "Unknown disconnect reason"}`
+                : (disconnectError?.message || "WhatsApp connection closed.");
+
         await updateGateway(loggedOut ? "logged_out" : "disconnected", {
           last_error: disconnectMessage
         });
@@ -479,7 +542,7 @@ async function runSocketSession() {
     clearTimeout(handoffTimer);
     try { socket.end(new Error("Scheduled GitHub Actions worker session ended.")); } catch {}
   }
-  return { loggedOut, closed };
+  return { loggedOut, closed, opened, disconnectCode };
 }
 
 async function main() {
@@ -493,13 +556,26 @@ async function main() {
     "UPDATE whatsapp_gateway.outbound_queue SET status='queued',updated_at=now() WHERE status='sending' AND updated_at < now() - interval '10 minutes'"
   );
   let loggedOut = false;
+  let consecutiveReconnectFailures = 0;
 
   try {
     while (Date.now() < RUN_UNTIL && !loggedOut) {
       const result = await runSocketSession();
       loggedOut = result.loggedOut;
       if (!loggedOut && Date.now() < RUN_UNTIL) {
-        await sleep(5000);
+        consecutiveReconnectFailures = result.opened
+          ? 0
+          : consecutiveReconnectFailures + 1;
+        const retryDelayMs = Math.min(
+          5 * 60 * 1000,
+          5_000 * (2 ** Math.min(consecutiveReconnectFailures, 6))
+        );
+        logger.warn({
+          retryDelayMs,
+          disconnectCode: result.disconnectCode,
+          consecutiveReconnectFailures
+        }, "WhatsApp worker will retry after backoff");
+        await sleep(retryDelayMs);
       }
     }
   } catch (error) {
