@@ -35,6 +35,8 @@ jobs:
       - name: Check out TaskXVS
         if: steps.config.outputs.configured == 'true'
         uses: actions/checkout@v4
+        with:
+          ref: taskxvs-production
 
       - name: Set up Node.js
         if: steps.config.outputs.configured == 'true'
