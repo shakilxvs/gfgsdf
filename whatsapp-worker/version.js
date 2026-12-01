@@ -14,15 +14,12 @@ function validVersion(version) {
 }
 
 /**
- * WhatsApp periodically changes the spelling/spacing of the client_revision
- * property in sw.js. Compact whitespace before parsing so both the plain and
- * obfuscated forms are supported.
+ * WhatsApp periodically adds spacing to the client_revision identifier in
+ * sw.js. Compact whitespace before parsing, and tolerate escaped quotes.
  */
 export function parseLiveWhatsAppWebVersion(scriptText) {
-  const compact = String(scriptText || "")
-    .replace(/\\\\(["'\\\\])/g, "$1")
-    .replace(/\\s+/g, "");
-  const match = compact.match(/client_revision["']?(?:=|:)(\\d+)/i);
+  const compact = String(scriptText || "").replace(/\s+/g, "");
+  const match = compact.match(/client_revision\\?["']?(?:=|:)(\d+)/i);
   if (!match?.[1]) return null;
 
   const revision = Number(match[1]);
@@ -49,7 +46,7 @@ export async function resolveWhatsAppVersion({
         signal: AbortSignal.timeout(timeoutMs)
       });
       if (!response?.ok) {
-        throw new Error(`WhatsApp Web version endpoint returned HTTP ${response?.status ?? "unknown"}`);
+        throw new Error("WhatsApp Web version endpoint returned HTTP " + (response?.status ?? "unknown"));
       }
       const text = await response.text();
       const version = parseLiveWhatsAppWebVersion(text);
