@@ -18,7 +18,7 @@ A simple, centralized task manager for organizing personal work and managing tas
 - **Database:** Neon (PostgreSQL)
 - **Media Storage:** Cloudinary
 - **Email Notifications:** Resend
-- **WhatsApp Notifications:** Free WhatsApp API worker
+- **WhatsApp Notifications:** Baileys-based WhatsApp worker running through GitHub Actions
 - **Hosting:** Render
 
 ## Infrastructure
@@ -27,3 +27,10 @@ A simple, centralized task manager for organizing personal work and managing tas
 [![Neon](https://img.shields.io/badge/Database-Neon-00E599?logo=neon&logoColor=white)](https://neon.tech/)
 [![Cloudinary](https://img.shields.io/badge/Media-Cloudinary-3448C5?logo=cloudinary&logoColor=white)](https://cloudinary.com/)
 [![Resend](https://img.shields.io/badge/Email-Resend-000000?logo=resend&logoColor=white)](https://resend.com/)
+[![GitHub Actions](https://img.shields.io/badge/WhatsApp%20Worker-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](https://github.com/shakilxvs/gfgsdf/tree/main/whatsapp-worker)
+
+## WhatsApp Worker
+
+The WhatsApp worker runs in the background using GitHub Actions and handles outgoing WhatsApp notifications. It uses a linked WhatsApp session and a dedicated Neon database schema.
+
+[**View WhatsApp Worker Setup & Documentation →**](https://github.com/shakilxvs/gfgsdf/blob/main/whatsapp-worker/README.md)
