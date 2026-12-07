@@ -1,12 +1,7 @@
-# Shlomo Task Manager
+# XVS-TASK
 
-A private, multi-business task workspace for Pellishoes, Casabella, V3PL, Hug & Home and other workspace businesses.
+A personal and client task manager with automatically tracked progress.
 
-Built with React, Vite, Express and PostgreSQL. Deploys on Render.
+**Tech Stack:** React, Vite, Express, Neon Database, Cloudinary
 
-## Handover and operations
-
-- [Meta WhatsApp Cloud API / Coexistence handover](docs/META-WHATSAPP-CLOUD-API-HANDOVER.md): current Meta verification status, existing WhatsApp sender, infrastructure boundaries, unresolved checks and next actions.
-- [WhatsApp worker setup and operations](whatsapp-worker/README.md): scheduled GitHub Actions worker, dedicated Neon role, pairing and safety notes.
-
-- [Task attachments (Cloudinary)](docs/TASK-ATTACHMENTS.md): accepted file types, limits, storage/access behavior, deletion rules and required Render secret.
+**Notifications:** Free WhatsApp API worker and Resend email notifications.
