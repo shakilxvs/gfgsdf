@@ -6216,3 +6216,61 @@ select:not([multiple]):disabled {
   }
   .task-calendar-free-state { font-size: 9px; }
 }
+
+
+/* Six-week months have shorter date cells: compact only the 4+ pill cases there. */
+.task-calendar-month.is-six-week-month .task-calendar-day.has-many-statuses .task-calendar-day-breakdown {
+  grid-auto-rows: 15px;
+  gap: 3px;
+}
+.task-calendar-month.is-six-week-month .task-calendar-day.has-many-statuses .task-calendar-day-status-pill {
+  height: 15px;
+  min-height: 15px;
+  max-height: 15px;
+  min-width: 30px;
+  gap: 3px;
+  padding: 0 4px;
+  border-radius: 5px;
+}
+.task-calendar-month.is-six-week-month .task-calendar-day.has-many-statuses .task-calendar-day-status-pill svg {
+  width: 9px;
+  height: 9px;
+  flex-basis: 9px;
+}
+.task-calendar-month.is-six-week-month .task-calendar-day.has-many-statuses .task-calendar-day-status-pill b {
+  font-size: 8px;
+}
+.task-calendar-month.is-five-week-month .task-calendar-day.has-many-statuses .task-calendar-day-status-pill {
+  height: 21px;
+  min-height: 21px;
+  max-height: 21px;
+  min-width: 42px;
+  gap: 5px;
+  padding: 0 7px;
+}
+.task-calendar-month.is-five-week-month .task-calendar-day.has-many-statuses .task-calendar-day-status-pill svg {
+  width: 13px;
+  height: 13px;
+  flex-basis: 13px;
+}
+.task-calendar-month.is-five-week-month .task-calendar-day.has-many-statuses .task-calendar-day-status-pill b {
+  font-size: 10px;
+}
+
+/* FREE is centered in the whole date card and intentionally understated. */
+.task-calendar-day {
+  position: relative;
+}
+.task-calendar-free-state {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: auto;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  color: rgba(49, 128, 75, .68);
+  pointer-events: none;
+}
+.task-calendar-day.load-packed .task-calendar-free-state {
+  color: rgba(255,255,255,.82);
+}

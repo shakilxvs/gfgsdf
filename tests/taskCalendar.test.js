@@ -4,6 +4,7 @@ import {
   filterCalendarTasks,
   getCalendarCategoryOptions,
   getCalendarActiveStatusCount,
+  shouldCompactCalendarStatusPills,
   getCalendarDayCounts,
   getCalendarDayStatusCounts,
   getCalendarGridDates,
@@ -171,4 +172,16 @@ test("calendar status density becomes compact only when at least three status ty
   assert.equal(getCalendarActiveStatusCount({ todo: 5, inProgress: 1, done: 7, delayed: 0 }), 3);
   assert.equal(getCalendarActiveStatusCount({ todo: 1, inProgress: 0, done: 1, delayed: 0 }), 2);
   assert.equal(getCalendarActiveStatusCount({ todo: 0, inProgress: 0, done: 0, delayed: 1 }), 1);
+});
+
+
+test("calendar status pills compact only for six-row months with four or more total pills", () => {
+  // Three active status counters plus the total-count pill = four pills.
+  assert.equal(shouldCompactCalendarStatusPills(42, 3), true);
+  // Two active status counters plus the total-count pill = three pills.
+  assert.equal(shouldCompactCalendarStatusPills(42, 2), false);
+  // Five-row months keep the normal pill size even with all four status counters.
+  assert.equal(shouldCompactCalendarStatusPills(35, 4), false);
+  // A six-row month without enough counters should not compact.
+  assert.equal(shouldCompactCalendarStatusPills(42, 1), false);
 });
