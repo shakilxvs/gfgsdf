@@ -140,3 +140,10 @@ export function getCalendarActiveStatusCount(day = {}) {
   return ["todo", "inProgress", "done", "delayed"]
     .filter(key => Number(day[key] || 0) > 0).length;
 }
+
+
+export function shouldCompactCalendarStatusPills(gridDateCount, activeStatusCount) {
+  const weekRows = Math.ceil(Number(gridDateCount || 0) / 7);
+  const totalPillCount = Number(activeStatusCount || 0) + 1; // status counters plus the total-count pill
+  return weekRows >= 6 && totalPillCount >= 4;
+}
