@@ -4271,7 +4271,7 @@ select:not([multiple]):disabled {
   z-index: 1;
   top: 50%;
   left: clamp(32px, var(--progress-position), calc(100% - 32px));
-  transform: translate(-50%, -50%);
+  transform: translate(-100%, -50%);
   color: #fff;
   font: 750 11px/1 Manrope, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
