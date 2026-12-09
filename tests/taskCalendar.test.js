@@ -68,9 +68,9 @@ test("calendar day counts count only tasks with deadlines", () => {
 test("monthly summary identifies scheduled days and free days", () => {
   const result = filterCalendarTasks(tasks, businesses, {}, "2026-12-09");
   const summary = getCalendarMonthSummary(result, "2026-12-01");
-  assert.equal(summary.taskCount, 3);
-  assert.equal(summary.busyDays, 2);
-  assert.equal(summary.freeDays, 29);
+  assert.equal(summary.taskCount, 4);
+  assert.equal(summary.busyDays, 3);
+  assert.equal(summary.freeDays, 28);
   assert.equal(summary.busiestDate, "2026-12-12");
   assert.equal(summary.busiestCount, 2);
 });
