@@ -5,7 +5,8 @@ import {
 } from "lucide-react";
 import {
   filterCalendarTasks, getCalendarCategoryOptions, getCalendarDayCounts,
-  getCalendarDayStatusCounts, getCalendarActiveStatusCount, getCalendarGridDates, getCalendarMonthLabel,
+  getCalendarDayStatusCounts, getCalendarActiveStatusCount,
+  shouldCompactCalendarStatusPills, getCalendarGridDates, getCalendarMonthLabel,
   getCalendarMonthSummary
 } from "./taskCalendar.js";
 
@@ -277,7 +278,7 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
       </div>
 
       <div className="task-calendar-body">
-        <div className="task-calendar-month">
+        <div className={`task-calendar-month ${gridDates.length === 42 ? "is-six-week-month" : "is-five-week-month"}`}>
           <div className="task-calendar-weekdays">
             {WEEKDAYS.map(day => <span key={day}>{day}</span>)}
           </div>
@@ -300,7 +301,10 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
                 { key: "delayed", label: "Delayed", value: day.delayed, Icon: CircleAlert }
               ];
               const visibleStatusParts = statusParts.filter(item => item.value > 0);
-              const compactStatuses = getCalendarActiveStatusCount(day) >= 3;
+              const compactStatuses = shouldCompactCalendarStatusPills(
+                gridDates.length,
+                getCalendarActiveStatusCount(day)
+              );
               const statusSummary = statusParts.map(item => `${item.value} ${item.label}`).join(", ");
               return <button
                 type="button"
