@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowUpRight, CalendarCheck, CalendarDays, ChevronLeft,
-  ChevronRight, CircleAlert, CircleCheck, CircleDot, LoaderCircle, X
+  ArrowUpRight, CalendarCheck, CalendarDays, ChevronDown, ChevronLeft,
+  ChevronRight, CircleAlert, CircleCheck, CircleDot, LoaderCircle, Search, X
 } from "lucide-react";
 import {
-  filterCalendarTasks, getCalendarDayCounts, getCalendarDayStatusCounts, getCalendarGridDates,
-  getCalendarMonthLabel, getCalendarMonthSummary
+  filterCalendarTasks, getCalendarCategoryOptions, getCalendarDayCounts,
+  getCalendarDayStatusCounts, getCalendarGridDates, getCalendarMonthLabel,
+  getCalendarMonthSummary
 } from "./taskCalendar.js";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -51,14 +52,23 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
   const [monthStart, setMonthStart] = useState(() => monthStartFor(today));
   const [selectedDate, setSelectedDate] = useState(today);
   const [filters, setFilters] = useState({
-    businessId: "", categoryId: "", status: "all", priority: ""
+    businessId: "", categoryIds: [], categoryKey: "", status: "all", priority: ""
   });
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
+  const categoryFilterRef = useRef(null);
 
-  const visibleCategories = useMemo(() => categories
-    .filter(category => !filters.businessId || category.business_id === filters.businessId)
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name)),
-  [categories, filters.businessId]);
+  const categoryOptions = useMemo(
+    () => getCalendarCategoryOptions(categories, filters.businessId),
+    [categories, filters.businessId]
+  );
+  const selectedCategory = categoryOptions.find(option => option.key === filters.categoryKey) || null;
+  const searchedCategories = useMemo(() => {
+    const query = categorySearch.trim().toLocaleLowerCase();
+    return query
+      ? categoryOptions.filter(option => option.name.toLocaleLowerCase().includes(query))
+      : categoryOptions;
+  }, [categoryOptions, categorySearch]);
 
   const filteredTasks = useMemo(() => filterCalendarTasks(
     tasks, businesses, filters, today
@@ -92,6 +102,15 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    if (!categoryOpen) return undefined;
+    const closeOnOutsideClick = event => {
+      if (!categoryFilterRef.current?.contains(event.target)) setCategoryOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [categoryOpen]);
+
   function shiftMonth(amount) {
     const date = new Date(`${monthStart}T00:00:00.000Z`);
     date.setUTCMonth(date.getUTCMonth() + amount);
@@ -116,8 +135,18 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
     setFilters(current => ({
       ...current,
       [key]: value,
-      ...(key === "businessId" ? { categoryId: "" } : {})
+      ...(key === "businessId" ? { categoryIds: [], categoryKey: "" } : {})
     }));
+  }
+
+  function chooseCategory(option) {
+    setFilters(current => ({
+      ...current,
+      categoryKey: option?.key || "",
+      categoryIds: option?.ids || []
+    }));
+    setCategoryOpen(false);
+    setCategorySearch("");
   }
 
   const busiestLabel = summary.busiestDate
@@ -178,13 +207,53 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
               <option value="low">Low</option>
             </select>
           </label>
-          <label>
-            <span>Category</span>
-            <select value={filters.categoryId} onChange={event => updateFilter("categoryId", event.target.value)}>
-              <option value="">All categories</option>
-              {visibleCategories.map(category => <option value={category.id} key={category.id}>{category.name}</option>)}
-            </select>
-          </label>
+          <div className="task-calendar-category-filter" ref={categoryFilterRef}>
+            <span className="task-calendar-filter-label">Category</span>
+            <button
+              type="button"
+              className={`task-calendar-category-trigger ${categoryOpen ? "is-open" : ""}`}
+              aria-haspopup="listbox"
+              aria-expanded={categoryOpen}
+              onClick={() => setCategoryOpen(open => !open)}
+            >
+              <span>{selectedCategory?.name || "All categories"}</span>
+              <ChevronDown size={14}/>
+            </button>
+            {categoryOpen && <div className="task-calendar-category-menu" role="dialog" aria-label="Choose category">
+              <div className="task-calendar-category-search">
+                <Search size={14}/>
+                <input
+                  type="search"
+                  value={categorySearch}
+                  onChange={event => setCategorySearch(event.target.value)}
+                  placeholder="Search categories..."
+                  aria-label="Search categories"
+                />
+                {categorySearch && <button type="button" onClick={() => setCategorySearch("")} aria-label="Clear search"><X size={13}/></button>}
+              </div>
+              <div className="task-calendar-category-options" role="listbox" aria-label="Categories">
+                <button type="button" role="option" aria-selected={!selectedCategory} className={`task-calendar-category-option ${!selectedCategory ? "is-selected" : ""}`} onClick={() => chooseCategory(null)}>
+                  <span>All categories</span>
+                  {!selectedCategory && <CircleCheck size={14}/>}
+                </button>
+                {searchedCategories.map(option => <button
+                  type="button"
+                  role="option"
+                  aria-selected={selectedCategory?.key === option.key}
+                  className={`task-calendar-category-option ${selectedCategory?.key === option.key ? "is-selected" : ""}`}
+                  key={option.key}
+                  onClick={() => chooseCategory(option)}
+                >
+                  <span className="task-calendar-category-option-copy">
+                    <strong>{option.name}</strong>
+                    {option.businessCount > 1 && <small>{option.businessCount} businesses</small>}
+                  </span>
+                  {selectedCategory?.key === option.key && <CircleCheck size={14}/>}
+                </button>)}
+                {!searchedCategories.length && <p className="task-calendar-category-empty">No matching categories.</p>}
+              </div>
+            </div>}
+          </div>
         </div>
       </div>
 
@@ -221,10 +290,10 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
               const todayDate = date === today;
               const selected = date === selectedDate;
               const statusParts = [
-                { key: "todo", label: "To do", value: day.todo },
-                { key: "in-progress", label: "In progress", value: day.inProgress },
-                { key: "done", label: "Done", value: day.done },
-                { key: "delayed", label: "Delayed", value: day.delayed }
+                { key: "todo", label: "To do", shortLabel: "To do", value: day.todo },
+                { key: "in-progress", label: "In progress", shortLabel: "In prog.", value: day.inProgress },
+                { key: "done", label: "Done", shortLabel: "Done", value: day.done },
+                { key: "delayed", label: "Delayed", shortLabel: "Late", value: day.delayed }
               ];
               const statusSummary = statusParts.map(item => `${item.value} ${item.label}`).join(", ");
               return <button
@@ -242,7 +311,7 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
                       <span className="task-calendar-day-breakdown">
                         {statusParts.filter(item => item.value > 0).map(item =>
                           <span className={`task-calendar-day-status-count status-${item.key}`} key={item.key} title={`${item.value} ${item.label}`}>
-                            <i aria-hidden="true"/><b>{item.value}</b><small>{item.label}</small>
+                            <i aria-hidden="true"/><b>{item.value}</b><small>{item.shortLabel}</small>
                           </span>
                         )}
                       </span>
