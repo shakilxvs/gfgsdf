@@ -4021,3 +4021,211 @@ select:not([multiple]):disabled {
     padding: 6px 9px;
   }
 }
+
+/* Compact overview header and Pinterest-style task status cards */
+.overview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 15px 0 11px;
+}
+.overview-heading-progress {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  flex: 1;
+}
+.overview-toolbar h3 {
+  flex: 0 0 auto;
+  margin: 0;
+  color: #303a33;
+  font: 750 14px Manrope, system-ui, sans-serif;
+}
+.overview-inline-progress {
+  width: clamp(110px, 19vw, 235px);
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eeefeb;
+}
+.overview-inline-progress i,
+.business-inline-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg,#222222 0%,#545454 100%);
+  transition: width .28s ease;
+}
+.overview-progress-value {
+  flex: 0 0 auto;
+  color: #777e77;
+  font: 700 10px Manrope, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 9px;
+  margin: 0 0 13px;
+}
+.metric-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 82px;
+  padding: 10px 13px;
+  border: 1px solid #e8e9e4;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: none;
+  color: #252a25;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.metric-card .metric-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  color: #7d867f;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.metric-card .metric-top > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.metric-card .metric-top i {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  color: #5b816a;
+  background: #edf2ec;
+}
+.metric-card strong {
+  display: block;
+  margin: 0;
+  color: #262a26;
+  font: 750 23px/1 Manrope, system-ui, sans-serif;
+  letter-spacing: -.8px;
+  font-variant-numeric: tabular-nums;
+}
+.metric-card.metric-lavender .metric-top i { color: #8675a6; background: #f0edf5; }
+.metric-card.metric-amber .metric-top i { color: #a9823f; background: #f6f0e3; }
+.metric-card.metric-coral .metric-top i { color: #b87365; background: #f8eeeb; }
+.metric-card:hover {
+  border-color: #d9dcd5;
+  background: #fafaf8;
+  box-shadow: 0 3px 10px rgba(25,30,25,.035);
+  transform: translateY(-1px);
+}
+.metric-card.is-active,
+.metric-card.is-active:hover {
+  border-color: #222;
+  background: #222;
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(0,0,0,.08);
+}
+.metric-card.is-active .metric-top,
+.metric-card.is-active strong { color: #fff; }
+.metric-card.is-active .metric-top i,
+.metric-card.is-active.metric-lavender .metric-top i,
+.metric-card.is-active.metric-amber .metric-top i,
+.metric-card.is-active.metric-coral .metric-top i {
+  color: #fff;
+  background: rgba(255,255,255,.15);
+}
+.metric-card:focus-visible {
+  outline: 2px solid #e60023;
+  outline-offset: 2px;
+}
+
+/* Progress is kept on the same line as each page heading */
+.business-hero-compact {
+  margin: 12px 0 11px;
+}
+.business-summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.business-summary strong {
+  flex: 0 0 auto;
+}
+.business-summary .business-inline-progress {
+  width: clamp(90px,14vw,180px);
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eeefeb;
+}
+.business-summary > span {
+  flex: 0 0 auto;
+  color: #777e77;
+  font: 700 10px Manrope,system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.business-readonly-label {
+  color: #999f98;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+/* Consistent icon fallbacks for businesses and the signed-in account */
+.business-bullet-fallback {
+  border: 1px solid rgba(255,255,255,.1);
+  background: rgba(255,255,255,.12);
+  color: #dce7de;
+}
+.owner-avatar {
+  overflow: hidden;
+}
+.owner-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.owner-avatar svg {
+  display: block;
+  color: var(--forest);
+}
+
+@media (max-width: 900px) {
+  .metric-grid { gap: 7px; }
+  .metric-card { min-height: 76px; padding: 9px 10px; }
+  .metric-card .metric-top { font-size: 9px; }
+  .metric-card strong { font-size: 21px; }
+  .overview-inline-progress { width: clamp(80px,15vw,150px); }
+}
+@media (max-width: 650px) {
+  .overview-toolbar { gap: 8px; }
+  .overview-heading-progress { gap: 8px; }
+  .overview-toolbar h3 { font-size: 13px; }
+  .overview-inline-progress { width: clamp(58px,14vw,100px); height: 5px; }
+  .overview-progress-value { font-size: 9px; }
+  .metric-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .metric-card { min-height: 70px; padding: 8px 9px; }
+  .metric-card .metric-top i { width: 23px; height: 23px; flex-basis: 23px; }
+  .business-summary { gap: 7px; }
+  .business-summary .business-inline-progress { width: clamp(64px,16vw,110px); }
+}
+@media (max-width: 420px) {
+  .metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .overview-heading-progress { flex-wrap: wrap; }
+}
