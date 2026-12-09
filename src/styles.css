@@ -5639,3 +5639,245 @@ select:not([multiple]):disabled {
 @media (prefers-reduced-motion: reduce) {
   .task-calendar-day.is-overdue::after { animation: none; }
 }
+
+
+/* Balanced calendar cards: compact content, fixed footer and a softer packed-day red. */
+.task-calendar-month {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+.task-calendar-weekdays {
+  margin-bottom: 7px;
+}
+.task-calendar-grid {
+  min-height: 0;
+  height: 100%;
+  flex: none;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  align-content: stretch;
+}
+.task-calendar-day {
+  min-height: 0;
+  height: 100%;
+  gap: 3px;
+  padding: 5px 6px;
+  overflow: hidden;
+}
+.task-calendar-day-topline {
+  width: 100%;
+  min-width: 0;
+  height: 15px;
+  min-height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.task-calendar-day-number {
+  min-width: 0;
+  min-height: 12px;
+  line-height: 12px;
+  flex: 0 0 auto;
+}
+.task-calendar-day-pill {
+  box-sizing: border-box;
+  height: 14px;
+  min-height: 14px;
+  max-height: 14px;
+  flex: 0 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 6px;
+  font-weight: 750;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.task-calendar-day-count {
+  width: auto;
+  min-width: 0;
+  max-width: 78%;
+  margin-left: auto;
+  align-self: center;
+  color: #3f4841;
+  background: rgba(255,255,255,.9);
+  border-color: rgba(60,75,62,.07);
+  font-size: 6.5px;
+  letter-spacing: 0;
+}
+.task-calendar-day-breakdown {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 14px;
+  align-content: start;
+  gap: 3px;
+  margin: 0;
+}
+.task-calendar-day-status-pill {
+  width: 100%;
+  min-width: 0;
+  height: 14px;
+  min-height: 14px;
+  max-height: 14px;
+  color: #414a43;
+  background: rgba(255,255,255,.9);
+  border-color: rgba(60,75,62,.08);
+  font-size: 6px;
+  gap: 2px;
+  padding: 0 3px;
+}
+.task-calendar-day-status-pill i {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+  display: block;
+  border-radius: 50%;
+  background: #778078;
+}
+.task-calendar-day-status-pill b {
+  flex: 0 0 auto;
+  font-size: 6px;
+  font-weight: 850;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.task-calendar-day-status-pill > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: block;
+  overflow: visible;
+  color: inherit;
+  font: 700 5.8px/1 Manrope, system-ui, sans-serif;
+  letter-spacing: -.12px;
+  white-space: nowrap;
+}
+.task-calendar-day-status-pill.status-in-progress > span {
+  font-size: 5.6px;
+}
+.task-calendar-day-status-pill.status-in-progress i { background: #596fae; }
+.task-calendar-day-status-pill.status-done i { background: #4e8a5c; }
+.task-calendar-day-status-pill.status-delayed i { background: #ad001b; }
+
+/* Free dates have one centered, quiet label and a small traffic-light dot. */
+.task-calendar-free-state {
+  width: max-content;
+  max-width: 90%;
+  height: 16px;
+  min-height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 5px;
+  margin: auto;
+  padding: 0 9px;
+  border: 1px solid rgba(22,163,74,.10);
+  border-radius: 6px;
+  color: #47845a;
+  background: rgba(34,197,94,.09);
+  font: 750 6.5px/1 Manrope, system-ui, sans-serif;
+  letter-spacing: .35px;
+}
+.task-calendar-free-state i {
+  width: 4px;
+  height: 4px;
+  flex: 0 0 4px;
+  display: block;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+/* Softer, lower-glare red while retaining readable white text. */
+.task-calendar-day.load-packed {
+  border-color: #c72f49;
+  background: #cf354b;
+  color: #fff;
+}
+.task-calendar-day.load-packed .task-calendar-day-number,
+.task-calendar-day.load-packed.is-today .task-calendar-day-number {
+  color: #fff;
+}
+.task-calendar-day.load-packed .task-calendar-day-count {
+  color: #c72f49;
+  background: #fff;
+  border-color: rgba(255,255,255,.9);
+}
+.task-calendar-day.load-packed .task-calendar-day-status-pill {
+  color: #354139;
+  background: rgba(255,255,255,.96);
+  border-color: rgba(255,255,255,.9);
+}
+.task-calendar-day.load-packed .task-calendar-day-status-pill i { background: #68766c; }
+.task-calendar-day.load-packed .task-calendar-day-status-pill.status-in-progress i { background: #596fae; }
+.task-calendar-day.load-packed .task-calendar-day-status-pill.status-done i { background: #4e8a5c; }
+.task-calendar-day.load-packed .task-calendar-day-status-pill.status-delayed i { background: #ad001b; }
+
+.task-calendar-legend {
+  min-height: 14px;
+  padding: 6px 2px 0;
+  gap: 12px;
+  align-self: stretch;
+  background: #fff;
+}
+.task-calendar-day.is-outside.load-packed {
+  border-color: #f0aab5;
+  background: #f7e5e8;
+}
+.task-calendar-day.is-outside.load-packed .task-calendar-day-number {
+  color: #b7a0a3;
+}
+.task-calendar-day.is-outside.load-packed .task-calendar-day-count,
+.task-calendar-day.is-outside.load-packed .task-calendar-day-status-pill {
+  opacity: .65;
+}
+@media (max-width: 760px) {
+  .task-calendar-month {
+    min-height: 460px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .task-calendar-grid {
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .task-calendar-day {
+    min-height: 0;
+    height: 100%;
+    padding: 4px 4px;
+    gap: 3px;
+  }
+  .task-calendar-day-pill {
+    height: 13px;
+    min-height: 13px;
+    max-height: 13px;
+    flex-basis: 13px;
+    padding: 0 3px;
+    font-size: 5.8px;
+  }
+  .task-calendar-day-topline {
+    height: 14px;
+    min-height: 14px;
+  }
+  .task-calendar-day-breakdown { grid-auto-rows: 13px; gap: 2px; }
+  .task-calendar-day-status-pill {
+    height: 13px;
+    min-height: 13px;
+    max-height: 13px;
+    padding: 0 2px;
+    gap: 2px;
+  }
+  .task-calendar-day-status-pill > span { font-size: 5.3px; }
+  .task-calendar-day-status-pill.status-in-progress > span { font-size: 5px; }
+  .task-calendar-free-state { height: 15px; min-height: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-calendar-day.is-overdue::after { animation: none; }
+}
