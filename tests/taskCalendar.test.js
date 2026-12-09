@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  filterCalendarTasks,
+  getCalendarDayCounts,
+  getCalendarGridDates,
+  getCalendarMonthLabel,
+  getCalendarMonthSummary
+} from "../src/taskCalendar.js";
+
+const businesses = [
+  { id: "b1", name: "Pellishoes" },
+  { id: "b2", name: "Casabella" }
+];
+const tasks = [
+  { id: "t1", business_id: "b1", deadline: "2026-12-12", status: "todo", priority: "urgent", category_id: "c1" },
+  { id: "t2", business_id: "b1", deadline: "2026-12-12", status: "done", priority: "normal", category_id: "c1" },
+  { id: "t3", business_id: "b2", deadline: "2026-12-15", status: "in_progress", priority: "high", category_id: "c2" },
+  { id: "t4", business_id: "unassigned", deadline: "2026-12-12", status: "todo", priority: "urgent", category_id: "c3" },
+  { id: "t5", business_id: "b1", deadline: null, status: "todo", priority: "normal", category_id: "c1" },
+  { id: "t6", business_id: "b1", deadline: "2026-12-01", status: "todo", priority: "high", category_id: "c1" }
+];
+
+test("calendar grid contains 42 dates and starts on Sunday", () => {
+  const dates = getCalendarGridDates("2026-12-01");
+  assert.equal(dates.length, 42);
+  assert.equal(new Date(dates[0] + "T00:00:00Z").getUTCDay(), 0);
+  assert.equal(dates[0], "2026-11-29");
+  assert.equal(dates[13], "2026-12-12");
+});
+
+test("calendar grid handles leap-year February", () => {
+  const dates = getCalendarGridDates("2024-02-01");
+  assert.equal(dates[dates.indexOf("2024-02-29")], "2024-02-29");
+  assert.equal(dates.length, 42);
+});
+
+test("calendar only includes deadlines in businesses visible to the current user", () => {
+  const result = filterCalendarTasks(tasks, businesses, {}, "2026-12-09");
+  assert.deepEqual(result.map(task => task.id), ["t1", "t2", "t3", "t6"]);
+});
+
+test("calendar filters by business, category, status, and priority", () => {
+  const result = filterCalendarTasks(tasks, businesses, {
+    businessId: "b1",
+    categoryId: "c1",
+    status: "open",
+    priority: "urgent"
+  }, "2026-12-09");
+  assert.deepEqual(result.map(task => task.id), ["t1"]);
+});
+
+test("overdue filter excludes completed tasks and uses the supplied local date", () => {
+  const result = filterCalendarTasks(tasks, businesses, {
+    status: "overdue"
+  }, "2026-12-12");
+  assert.deepEqual(result.map(task => task.id), ["t6"]);
+});
+
+test("calendar day counts count only tasks with deadlines", () => {
+  const result = filterCalendarTasks(tasks, businesses, {}, "2026-12-09");
+  const counts = getCalendarDayCounts(result);
+  assert.equal(counts["2026-12-12"], 2);
+  assert.equal(counts["2026-12-15"], 1);
+  assert.equal(counts["2026-12-01"], 1);
+});
+
+test("monthly summary identifies scheduled days and free days", () => {
+  const result = filterCalendarTasks(tasks, businesses, {}, "2026-12-09");
+  const summary = getCalendarMonthSummary(result, "2026-12-01");
+  assert.equal(summary.taskCount, 4);
+  assert.equal(summary.busyDays, 3);
+  assert.equal(summary.freeDays, 28);
+  assert.equal(summary.busiestDate, "2026-12-12");
+  assert.equal(summary.busiestCount, 2);
+});
+
+test("month label is stable and readable", () => {
+  assert.equal(getCalendarMonthLabel("2026-12-01"), "December 2026");
+});
