@@ -126,3 +126,16 @@ test("category filter options are scoped to the selected assigned business", () 
   assert.deepEqual(options[0].ids, ["a1"]);
   assert.equal(options[0].businessCount, 1);
 });
+
+test("selecting a shared category name filters all matching category IDs without crossing access scope", () => {
+  const sharedCategoryTasks = [
+    { id: "a1", business_id: "b1", deadline: "2026-12-12", status: "todo", category_id: "cat-b1" },
+    { id: "a2", business_id: "b2", deadline: "2026-12-12", status: "done", category_id: "cat-b2" },
+    { id: "a3", business_id: "unassigned", deadline: "2026-12-12", status: "todo", category_id: "cat-hidden" },
+    { id: "a4", business_id: "b1", deadline: "2026-12-12", status: "todo", category_id: "other" }
+  ];
+  const visible = filterCalendarTasks(sharedCategoryTasks, businesses, {
+    categoryIds: ["cat-b1", "cat-b2"]
+  }, "2026-12-09");
+  assert.deepEqual(visible.map(task => task.id), ["a1", "a2"]);
+});
