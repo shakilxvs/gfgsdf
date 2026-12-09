@@ -281,7 +281,10 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
           <div className="task-calendar-weekdays">
             {WEEKDAYS.map(day => <span key={day}>{day}</span>)}
           </div>
-          <div className="task-calendar-grid">
+          <div
+            className="task-calendar-grid"
+            style={{gridTemplateRows: `repeat(${gridDates.length / 7}, minmax(0, 1fr))`}}
+          >
             {gridDates.map(date => {
               const count = dayCounts[date] || 0;
               const day = dayStatusCounts[date] || { todo: 0, inProgress: 0, done: 0, delayed: 0 };
@@ -291,10 +294,10 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
               const selected = date === selectedDate;
               const hasDelayedTasks = day.delayed > 0;
               const statusParts = [
-                { key: "todo", label: "To do", compactLabel: "To do", value: day.todo },
-                { key: "in-progress", label: "In progress", compactLabel: "In prog.", value: day.inProgress },
-                { key: "done", label: "Done", compactLabel: "Done", value: day.done },
-                { key: "delayed", label: "Delayed", compactLabel: "Delayed", value: day.delayed }
+                { key: "todo", label: "To do", value: day.todo, Icon: CircleDot },
+                { key: "in-progress", label: "In progress", value: day.inProgress, Icon: LoaderCircle, animated: true },
+                { key: "done", label: "Completed", value: day.done, Icon: CircleCheck },
+                { key: "delayed", label: "Delayed", value: day.delayed, Icon: CircleAlert }
               ];
               const statusSummary = statusParts.map(item => `${item.value} ${item.label}`).join(", ");
               return <button
@@ -312,8 +315,14 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
                 {count > 0
                   ? <span className="task-calendar-day-breakdown">
                       {statusParts.filter(item => item.value > 0).map(item =>
-                        <span className={`task-calendar-day-pill task-calendar-day-status-pill status-${item.key}`} key={item.key} title={`${item.value} ${item.label}`}>
-                          <i aria-hidden="true"/><b>{item.value}</b><span>{item.compactLabel}</span>
+                        <span
+                          className={`task-calendar-day-pill task-calendar-day-status-pill status-${item.key}`}
+                          key={item.key}
+                          title={`${item.value} ${item.label}`}
+                          aria-label={`${item.value} ${item.label}`}
+                        >
+                          <item.Icon size={13} strokeWidth={2.2} className={item.animated ? "task-status-icon-spin" : ""}/>
+                          <b>{item.value}</b>
                         </span>
                       )}
                     </span>
