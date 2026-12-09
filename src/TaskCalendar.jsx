@@ -289,17 +289,18 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
               const load = count >= 5 ? "packed" : count >= 3 ? "busy" : count > 0 ? "light" : "free";
               const todayDate = date === today;
               const selected = date === selectedDate;
+              const hasDelayedTasks = day.delayed > 0;
               const statusParts = [
-                { key: "todo", label: "To do", shortLabel: "To do", value: day.todo },
-                { key: "in-progress", label: "In progress", shortLabel: "In prog.", value: day.inProgress },
-                { key: "done", label: "Done", shortLabel: "Done", value: day.done },
-                { key: "delayed", label: "Delayed", shortLabel: "Late", value: day.delayed }
+                { key: "todo", label: "To do", value: day.todo },
+                { key: "in-progress", label: "In progress", value: day.inProgress },
+                { key: "done", label: "Done", value: day.done },
+                { key: "delayed", label: "Delayed", value: day.delayed }
               ];
               const statusSummary = statusParts.map(item => `${item.value} ${item.label}`).join(", ");
               return <button
                 type="button"
                 key={date}
-                className={`task-calendar-day ${currentMonth ? "" : "is-outside"} ${todayDate ? "is-today" : ""} ${selected ? "is-selected" : ""} load-${load}`}
+                className={`task-calendar-day ${currentMonth ? "" : "is-outside"} ${todayDate ? "is-today" : ""} ${selected ? "is-selected" : ""} ${hasDelayedTasks ? "is-overdue" : ""} load-${load}`}
                 onClick={() => selectDate(date)}
                 aria-pressed={selected}
                 aria-label={`${longDateLabel(date)}, ${count} ${count === 1 ? "task" : "tasks"} due. ${statusSummary}`}
@@ -307,11 +308,11 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
                 <span className="task-calendar-day-number">{Number(date.slice(-2))}</span>
                 {count > 0
                   ? <>
-                      <span className="task-calendar-day-count">{count} {count === 1 ? "task" : "tasks"}</span>
+                      <span className="task-calendar-day-pill task-calendar-day-count">{count} {count === 1 ? "task" : "tasks"}</span>
                       <span className="task-calendar-day-breakdown">
                         {statusParts.filter(item => item.value > 0).map(item =>
-                          <span className={`task-calendar-day-status-count status-${item.key}`} key={item.key} title={`${item.value} ${item.label}`}>
-                            <i aria-hidden="true"/><b>{item.value}</b><small>{item.shortLabel}</small>
+                          <span className={`task-calendar-day-pill task-calendar-day-status-pill status-${item.key}`} key={item.key} title={`${item.value} ${item.label}`}>
+                            <i aria-hidden="true"/><b>{item.value}</b><span>{item.label}</span>
                           </span>
                         )}
                       </span>
