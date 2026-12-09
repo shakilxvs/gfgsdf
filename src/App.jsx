@@ -1969,7 +1969,7 @@ function App() {
           )}</section> : selectedBusiness ? <section className="page-section">
           <div className="business-hero business-hero-compact">
             <div className="business-summary">
-              
+              <strong className="business-progress-label">Progress</strong>
               <div
                 className="business-inline-progress"
                 role="progressbar"
