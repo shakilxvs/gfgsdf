@@ -154,6 +154,11 @@ function displayStatus(task,today) {
   if (isOverdue(task,today)) return "Delayed";
   return STATUSES.find(s=>s.value===task.status)?.label || "To do";
 }
+// Reserve the right side of the bar for the completed/total count.
+function progressFillWidth(percent) {
+  const value=Number(percent)||0;
+  return Math.min(Math.max(value,0)*0.75,75);
+}
 function shortDateTime(value) {
   if (!value) return "Recently";
   const d = new Date(value);
@@ -1919,10 +1924,10 @@ function App() {
                 aria-valuetext={`${overviewProgress.percent}% complete, ${overviewProgress.done} of ${overviewProgress.total} filtered tasks completed`}
               >
                 <span className="task-progress-track">
-                  <i aria-hidden="true" style={{width:overviewProgress.percent+"%"}}/>
+                  <i aria-hidden="true" style={{width:progressFillWidth(overviewProgress.percent)+"%"}}/>
                   <span
                     className={`task-progress-percent ${overviewProgress.percent<28?"is-low":""}`}
-                    style={{"--progress-position":`${overviewProgress.percent}%`}}
+                    style={{"--progress-position":`${progressFillWidth(overviewProgress.percent)}%`}}
                   >{overviewProgress.percent}%</span>
                   <span className="task-progress-count">{overviewProgress.done}/{overviewProgress.total}</span>
                 </span>
@@ -1975,10 +1980,10 @@ function App() {
                 aria-valuetext={`${progressFor(active,businessFiltered).percent}% complete, ${progressFor(active,businessFiltered).done} of ${progressFor(active,businessFiltered).total} filtered business tasks completed`}
               >
                 <span className="task-progress-track">
-                  <i aria-hidden="true" style={{width:progressFor(active,businessFiltered).percent+"%"}}/>
+                  <i aria-hidden="true" style={{width:progressFillWidth(progressFor(active,businessFiltered).percent)+"%"}}/>
                   <span
                     className={`task-progress-percent ${progressFor(active,businessFiltered).percent<28?"is-low":""}`}
-                    style={{"--progress-position":`${progressFor(active,businessFiltered).percent}%`}}
+                    style={{"--progress-position":`${progressFillWidth(progressFor(active,businessFiltered).percent)}%`}}
                   >{progressFor(active,businessFiltered).percent}%</span>
                   <span className="task-progress-count">{progressFor(active,businessFiltered).done}/{progressFor(active,businessFiltered).total}</span>
                 </span>
