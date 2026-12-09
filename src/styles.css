@@ -5507,10 +5507,10 @@ select:not([multiple]):disabled {
 
 /* Final date-card layout: identical pill geometry and readable status labels. */
 .task-calendar-grid {
-  grid-template-rows: repeat(6, minmax(82px, 1fr));
+  grid-template-rows: repeat(6, minmax(92px, 1fr));
 }
 .task-calendar-day {
-  min-height: 82px;
+  min-height: 92px;
   gap: 4px;
   padding: 6px 7px;
   isolation: isolate;
@@ -5630,8 +5630,8 @@ select:not([multiple]):disabled {
   }
 }
 @media (max-width: 760px) {
-  .task-calendar-grid { grid-template-rows: repeat(6, minmax(78px, 1fr)); }
-  .task-calendar-day { min-height: 78px; padding: 5px 4px; gap: 4px; }
+  .task-calendar-grid { grid-template-rows: repeat(6, minmax(88px, 1fr)); }
+  .task-calendar-day { min-height: 88px; padding: 5px 4px; gap: 4px; }
   .task-calendar-day-pill { height: 17px; min-height: 17px; max-height: 17px; flex-basis: 17px; padding: 0 4px; }
   .task-calendar-day-status-pill { gap: 2px; font-size: 6.5px; }
   .task-calendar-day-status-pill > span { font-size: 6.5px; }
