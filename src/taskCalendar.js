@@ -3,7 +3,7 @@ function toDateKey(date) {
 }
 
 export function getCalendarGridDates(monthStart) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(monthStart || ""))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(monthStart || ""))) {
     throw new Error("Calendar month must be a YYYY-MM-DD date.");
   }
   const firstDay = new Date(`${monthStart.slice(0, 7)}-01T00:00:00.000Z`);
