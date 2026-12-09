@@ -26,6 +26,8 @@ export function filterCalendarTasks(tasks, businesses, filters = {}, today) {
     const deadline = String(task.deadline || "").slice(0, 10);
     if (!deadline || !allowedBusinessIds.has(String(task.business_id))) return false;
     if (filters.businessId && String(task.business_id) !== String(filters.businessId)) return false;
+    if (Array.isArray(filters.categoryIds) && filters.categoryIds.length > 0 &&
+      !filters.categoryIds.map(String).includes(String(task.category_id || ""))) return false;
     if (filters.categoryId && String(task.category_id || "") !== String(filters.categoryId)) return false;
 
     const overdue = task.status !== "done" && today && deadline < today;
