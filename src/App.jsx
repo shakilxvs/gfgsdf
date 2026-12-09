@@ -1738,8 +1738,8 @@ function App() {
   }
 
   const pendingFor = id => tasks.filter(t=>t.business_id===id&&isOpen(t)).length;
-  const progressFor = id => {
-    const related=tasks.filter(t=>t.business_id===id);
+  const progressFor = (id, source=tasks) => {
+    const related=source.filter(t=>t.business_id===id);
     const done=related.filter(t=>t.status==="done").length;
     return {done,total:related.length,percent:related.length?Math.round(done/related.length*100):0};
   };
@@ -1765,6 +1765,13 @@ function App() {
     ()=>getOverviewMetrics(overviewTasks,today),
     [overviewTasks,today]
   );
+  const overviewProgress={
+    done:overviewFilteredTasks.filter(task=>task.status==="done").length,
+    total:overviewFilteredTasks.length
+  };
+  overviewProgress.percent=overviewProgress.total
+    ? Math.round(overviewProgress.done/overviewProgress.total*100)
+    : 0;
   const recentTasks=[...tasks].sort((a,b)=>(b.updated_at||"").localeCompare(a.updated_at||"")).slice(0,7);
 
   const businessFiltered=useMemo(()=>{
@@ -1902,10 +1909,10 @@ function App() {
           <div className="overview-toolbar">
             <div className="overview-heading-progress">
               <h3>Overview</h3>
-              <div className="overview-inline-progress" role="progressbar" aria-label="Overall task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overviewMetrics.progress}>
-                <i style={{width:overviewMetrics.progress+"%"}}/>
+              <div className="overview-inline-progress" role="progressbar" aria-label="Filtered task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overviewProgress.percent}>
+                <i style={{width:overviewProgress.percent+"%"}}/>
               </div>
-              <span className="overview-progress-value">{overviewMetrics.progress}%</span>
+              <span className="overview-progress-value">{overviewProgress.done}/{overviewProgress.total}</span>
             </div>
             <div className="range-control"><CalendarRange size={15}/><select value={range} onChange={e=>setRange(e.target.value)}><option value="today">Today</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option><option value="month">This month</option><option value="all">All time</option><option value="custom">Custom range</option></select></div>
           </div>
@@ -1943,11 +1950,11 @@ function App() {
           )}</section> : selectedBusiness ? <section className="page-section">
           <div className="business-hero business-hero-compact">
             <div className="business-summary">
-              <strong>{tasks.filter(t=>t.business_id===active).length} tasks</strong>
-              <div className="business-inline-progress" role="progressbar" aria-label="Business task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressFor(active).percent}>
-                <i style={{width:progressFor(active).percent+"%"}}/>
+              <strong>{businessFiltered.length} tasks</strong>
+              <div className="business-inline-progress" role="progressbar" aria-label="Filtered business task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressFor(active,businessFiltered).percent}>
+                <i style={{width:progressFor(active,businessFiltered).percent+"%"}}/>
               </div>
-              <span>{progressFor(active).percent}%</span>
+              <span>{progressFor(active,businessFiltered).done}/{progressFor(active,businessFiltered).total}</span>
               {selectedBusiness.permission==="read"&&<small className="business-readonly-label">Read only</small>}
             </div>
             <div className="business-actions">
