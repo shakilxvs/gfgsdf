@@ -8,9 +8,13 @@ export function getCalendarGridDates(monthStart) {
   }
   const firstDay = new Date(`${monthStart.slice(0, 7)}-01T00:00:00.000Z`);
   const gridStart = new Date(firstDay);
-  gridStart.setUTCDate(gridStart.getUTCDate() - firstDay.getUTCDay());
+  const monthOffset = firstDay.getUTCDay();
+  gridStart.setUTCDate(gridStart.getUTCDate() - monthOffset);
+  const [year, month] = monthStart.slice(0, 7).split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const requiredCells = Math.ceil((monthOffset + daysInMonth) / 7) * 7;
 
-  return Array.from({ length: 42 }, (_, index) => {
+  return Array.from({ length: requiredCells }, (_, index) => {
     const date = new Date(gridStart);
     date.setUTCDate(gridStart.getUTCDate() + index);
     return toDateKey(date);
