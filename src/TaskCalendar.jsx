@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ArrowUpRight, CalendarCheck, CalendarDays, CheckCircle2, ChevronLeft,
-  ChevronRight, CircleAlert, CircleDot, Clock3, X
+  ArrowUpRight, CalendarCheck, CalendarDays, ChevronLeft,
+  ChevronRight, CircleAlert, CircleCheck, CircleDot, LoaderCircle, X
 } from "lucide-react";
 import {
-  filterCalendarTasks, getCalendarDayCounts, getCalendarGridDates,
+  filterCalendarTasks, getCalendarDayCounts, getCalendarDayStatusCounts, getCalendarGridDates,
   getCalendarMonthLabel, getCalendarMonthSummary
 } from "./taskCalendar.js";
 
@@ -40,11 +40,11 @@ function shortDateLabel(value) {
 
 function getTaskStatus(task, today) {
   if (task.status !== "done" && task.deadline < today) {
-    return { label: "Overdue", tone: "overdue", Icon: CircleAlert };
+    return { label: "Delayed", tone: "delayed", Icon: CircleAlert, animated: false };
   }
-  if (task.status === "done") return { label: "Completed", tone: "done", Icon: CheckCircle2 };
-  if (task.status === "in_progress") return { label: "In progress", tone: "progress", Icon: Clock3 };
-  return { label: "To do", tone: "todo", Icon: CircleDot };
+  if (task.status === "done") return { label: "Completed", tone: "completed", Icon: CircleCheck, animated: false };
+  if (task.status === "in_progress") return { label: "In progress", tone: "in-progress", Icon: LoaderCircle, animated: true };
+  return { label: "To do", tone: "todo", Icon: CircleDot, animated: false };
 }
 
 export default function TaskCalendar({ tasks, businesses, categories, today, onClose, onViewTask }) {
@@ -65,6 +65,10 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
   ), [tasks, businesses, filters, today]);
 
   const dayCounts = useMemo(() => getCalendarDayCounts(filteredTasks), [filteredTasks]);
+  const dayStatusCounts = useMemo(
+    () => getCalendarDayStatusCounts(filteredTasks, today),
+    [filteredTasks, today]
+  );
   const gridDates = useMemo(() => getCalendarGridDates(monthStart), [monthStart]);
   const summary = useMemo(() => getCalendarMonthSummary(filteredTasks, monthStart), [filteredTasks, monthStart]);
   const selectedTasks = useMemo(() => filteredTasks
@@ -211,22 +215,39 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
           <div className="task-calendar-grid">
             {gridDates.map(date => {
               const count = dayCounts[date] || 0;
+              const day = dayStatusCounts[date] || { todo: 0, inProgress: 0, done: 0, delayed: 0 };
               const currentMonth = date.slice(0, 7) === monthStart.slice(0, 7);
-              const load = count >= 5 ? "packed" : count >= 3 ? "busy" : count > 0 ? "has-tasks" : "free";
+              const load = count >= 5 ? "packed" : count >= 3 ? "busy" : count > 0 ? "light" : "free";
               const todayDate = date === today;
               const selected = date === selectedDate;
+              const statusParts = [
+                { key: "todo", label: "To do", value: day.todo },
+                { key: "in-progress", label: "In progress", value: day.inProgress },
+                { key: "done", label: "Done", value: day.done },
+                { key: "delayed", label: "Delayed", value: day.delayed }
+              ];
+              const statusSummary = statusParts.map(item => `${item.value} ${item.label}`).join(", ");
               return <button
                 type="button"
                 key={date}
                 className={`task-calendar-day ${currentMonth ? "" : "is-outside"} ${todayDate ? "is-today" : ""} ${selected ? "is-selected" : ""} load-${load}`}
                 onClick={() => selectDate(date)}
                 aria-pressed={selected}
-                aria-label={`${longDateLabel(date)}, ${count} ${count === 1 ? "task" : "tasks"} due`}
+                aria-label={`${longDateLabel(date)}, ${count} ${count === 1 ? "task" : "tasks"} due. ${statusSummary}`}
               >
                 <span className="task-calendar-day-number">{Number(date.slice(-2))}</span>
                 {count > 0
-                  ? <span className="task-calendar-day-count">{count} <small>{count === 1 ? "task" : "tasks"}</small></span>
-                  : <span className="task-calendar-day-empty">{currentMonth ? "Free" : ""}</span>}
+                  ? <>
+                      <span className="task-calendar-day-count">{count} {count === 1 ? "task" : "tasks"}</span>
+                      <span className="task-calendar-day-breakdown">
+                        {statusParts.filter(item => item.value > 0).map(item =>
+                          <span className={`task-calendar-day-status-count status-${item.key}`} key={item.key} title={`${item.value} ${item.label}`}>
+                            <i aria-hidden="true"/><b>{item.value}</b><small>{item.label}</small>
+                          </span>
+                        )}
+                      </span>
+                    </>
+                  : <span className="task-calendar-day-free-dot" aria-label="Free day"/>}
               </button>;
             })}
           </div>
@@ -253,11 +274,12 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
               const StatusIcon = status.Icon;
               const priority = PRIORITY_LABELS[task.priority] || "Normal";
               return <button type="button" key={task.id} className="task-calendar-task" onClick={() => onViewTask(task)}>
-                <span className={`task-calendar-task-status status-${status.tone}`}><StatusIcon size={14}/></span>
+                <span className={`task-calendar-task-status status-${status.tone}`}><StatusIcon size={14} className={status.animated ? "task-status-icon-spin" : ""}/></span>
                 <span className="task-calendar-task-main">
                   <strong>{task.title}</strong>
                   <small>{businessNames.get(String(task.business_id)) || "Business"}{task.priority && task.priority !== "normal" ? ` · ${priority}` : ""}</small>
                 </span>
+                <span className={`task-calendar-task-badge task-status-badge task-status-${status.tone}`}>{status.label}</span>
                 <ArrowUpRight size={14} className="task-calendar-task-open"/>
               </button>;
             })}

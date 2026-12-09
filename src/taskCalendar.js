@@ -76,3 +76,28 @@ export function getCalendarMonthLabel(monthStart) {
   const date = new Date(`${String(monthStart).slice(0, 7)}-01T00:00:00.000Z`);
   return date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+export function getCalendarDayStatusCounts(tasks, today) {
+  const counts = Object.create(null);
+  for (const task of tasks || []) {
+    const deadline = String(task.deadline || "").slice(0, 10);
+    if (!deadline) continue;
+    const day = counts[deadline] || {
+      total: 0, todo: 0, inProgress: 0, done: 0, delayed: 0
+    };
+    day.total += 1;
+
+    if (task.status === "done") {
+      day.done += 1;
+    } else if (today && deadline < today) {
+      // Delayed is a derived state that takes precedence over To do/In progress.
+      day.delayed += 1;
+    } else if (task.status === "in_progress") {
+      day.inProgress += 1;
+    } else {
+      day.todo += 1;
+    }
+    counts[deadline] = day;
+  }
+  return counts;
+}
