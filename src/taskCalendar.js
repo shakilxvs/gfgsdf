@@ -101,3 +101,30 @@ export function getCalendarDayStatusCounts(tasks, today) {
   }
   return counts;
 }
+
+export function getCalendarCategoryOptions(categories, businessId = "") {
+  const groups = new Map();
+  for (const category of categories || []) {
+    if (businessId && String(category.business_id) !== String(businessId)) continue;
+    const name = String(category.name || "").trim();
+    const id = String(category.id || "");
+    if (!name || !id) continue;
+    const key = name.toLocaleLowerCase();
+    const group = groups.get(key) || {
+      key,
+      name,
+      ids: [],
+      businessIds: []
+    };
+    if (!group.ids.includes(id)) group.ids.push(id);
+    const ownerId = String(category.business_id || "");
+    if (ownerId && !group.businessIds.includes(ownerId)) group.businessIds.push(ownerId);
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map(group => ({
+      ...group,
+      businessCount: group.businessIds.length
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
