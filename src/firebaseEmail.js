@@ -1,4 +1,4 @@
-const SINGLE_EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const SINGLE_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Normalize one account email for Firebase Auth.
@@ -6,6 +6,6 @@ const SINGLE_EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
  */
 export function normalizeFirebaseEmail(value) {
   const email = String(value ?? "").trim();
-  if (!email || /[,;\\s]/.test(email) || !SINGLE_EMAIL_PATTERN.test(email)) return null;
+  if (!email || /[,;\s]/.test(email) || !SINGLE_EMAIL_PATTERN.test(email)) return null;
   return email.toLowerCase();
 }
