@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ArrowUpRight, CalendarCheck, CalendarDays, CheckCircle2, ChevronLeft,
-  ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock3, LoaderCircle, X
+  ArrowUpRight, CalendarCheck, CalendarDays, ChevronLeft,
+  ChevronRight, CircleAlert, CircleCheck, CircleDot, LoaderCircle, X
 } from "lucide-react";
 import {
   filterCalendarTasks, getCalendarDayCounts, getCalendarDayStatusCounts, getCalendarGridDates,
