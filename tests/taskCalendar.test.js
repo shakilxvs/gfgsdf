@@ -23,18 +23,27 @@ const tasks = [
   { id: "t6", business_id: "b1", deadline: "2026-12-01", status: "todo", priority: "high", category_id: "c1" }
 ];
 
-test("calendar grid contains 42 dates and starts on Sunday", () => {
+test("calendar grid uses only the five rows required for December 2026", () => {
   const dates = getCalendarGridDates("2026-12-01");
-  assert.equal(dates.length, 42);
+  assert.equal(dates.length, 35);
   assert.equal(new Date(dates[0] + "T00:00:00Z").getUTCDay(), 0);
   assert.equal(dates[0], "2026-11-29");
   assert.equal(dates[13], "2026-12-12");
+  assert.equal(dates.at(-1), "2027-01-02");
 });
 
-test("calendar grid handles leap-year February", () => {
-  const dates = getCalendarGridDates("2024-02-01");
-  assert.equal(dates[dates.indexOf("2024-02-29")], "2024-02-29");
+test("calendar grid uses six rows when the month actually needs them", () => {
+  const dates = getCalendarGridDates("2027-01-01");
   assert.equal(dates.length, 42);
+  assert.equal(dates[0], "2026-12-27");
+  assert.equal(dates.at(-1), "2027-02-06");
+});
+
+test("calendar grid handles leap-year February without an unnecessary row", () => {
+  const dates = getCalendarGridDates("2024-02-01");
+  assert.equal(dates.length, 35);
+  assert.equal(dates.includes("2024-02-29"), true);
+  assert.equal(dates.at(-1), "2024-03-02");
 });
 
 test("calendar only includes deadlines in businesses visible to the current user", () => {
