@@ -1776,6 +1776,7 @@ function App() {
     return smartSortTasks(result,today,filters.sort);
   },[tasks,active,filters,today]);
 
+  function toggleQuickFilter(status){setFilters(current=>({...current,status:current.status===status?"":status}));}
   function clearFilters(){setFilters({category:"",status:"",priority:"",deadlineState:"",dueFrom:"",dueTo:"",createdFrom:"",createdTo:"",sort:"deadline"});}
   function clearOverviewFilters(){setOverviewFilters({status:"all",priority:"all",sort:"deadline"});}
   const overviewFilterCount=(overviewFilters.status!=="all"?1:0)+(overviewFilters.priority!=="all"?1:0);
@@ -1936,12 +1937,18 @@ function App() {
             </div>
           </div>
           <div className="progress-panel business-progress-panel"><div className="progress-heading"><strong>Progress</strong><span>{progressFor(active).percent}% · {progressFor(active).done}/{progressFor(active).total} completed</span></div><div className="progress-track"><i style={{width:progressFor(active).percent+"%"}}/></div></div>
-          <div className="business-stats"><MiniStat label="Open" value={tasks.filter(t=>t.business_id===active&&isOpen(t)).length}/><MiniStat label="Urgent" value={tasks.filter(t=>t.business_id===active&&(isDueSoon(t,today)||(isOpen(t)&&t.priority==="urgent"))).length}/><MiniStat label="Delayed" value={tasks.filter(t=>t.business_id===active&&isOverdue(t,today)).length}/><MiniStat label="Completed" value={tasks.filter(t=>t.business_id===active&&t.status==="done").length}/></div>
+          <div className="business-stats" role="group" aria-label="Quick task filters">
+            <MiniStat label="Open" value={tasks.filter(t=>t.business_id===active&&t.status==="todo").length} active={filters.status==="todo"} onClick={()=>toggleQuickFilter("todo")}/>
+            <MiniStat label="In progress" value={tasks.filter(t=>t.business_id===active&&t.status==="in_progress").length} active={filters.status==="in_progress"} onClick={()=>toggleQuickFilter("in_progress")}/>
+            <MiniStat label="Urgent" value={tasks.filter(t=>t.business_id===active&&(isDueSoon(t,today)||(isOpen(t)&&t.priority==="urgent"))).length} active={filters.status==="urgent"} onClick={()=>toggleQuickFilter("urgent")}/>
+            <MiniStat label="Delayed" value={tasks.filter(t=>t.business_id===active&&isOverdue(t,today)).length} active={filters.status==="delayed"} onClick={()=>toggleQuickFilter("delayed")}/>
+            <MiniStat label="Completed" value={tasks.filter(t=>t.business_id===active&&t.status==="done").length} active={filters.status==="done"} onClick={()=>toggleQuickFilter("done")}/>
+          </div>
           {filtersOpen&&activeCanWrite&&<div className="filters-panel">
             <div className="filters-title"><div><SlidersHorizontal size={16}/><strong>Filter tasks</strong></div><button onClick={clearFilters}>Clear all</button></div>
             <div className="filters-grid">
               <label className="filter-field"><span>Category</span><select value={filters.category} onChange={e=>setFilters(f=>({...f,category:e.target.value}))}><option value="">All categories</option>{categories.filter(c=>c.business_id===active).map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label>
-              <label className="filter-field"><span>Status</span><select value={filters.status} onChange={e=>setFilters(f=>({...f,status:e.target.value}))}><option value="">All statuses</option><option value="delayed">Delayed</option>{STATUSES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
+              <label className="filter-field"><span>Status</span><select value={filters.status} onChange={e=>setFilters(f=>({...f,status:e.target.value}))}><option value="">All statuses</option><option value="urgent">Urgent</option><option value="delayed">Delayed</option>{STATUSES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
               <label className="filter-field"><span>Priority</span><select value={filters.priority} onChange={e=>setFilters(f=>({...f,priority:e.target.value}))}><option value="">All priorities</option>{PRIORITIES.map(p=><option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
               <label className="filter-field"><span>Deadline state</span><select value={filters.deadlineState} onChange={e=>setFilters(f=>({...f,deadlineState:e.target.value}))}><option value="">Any deadline</option><option value="overdue">Delayed</option><option value="urgent">Due within 2 days</option><option value="none">No deadline</option></select></label>
               <label className="filter-field"><span>Due from</span><input type="date" value={filters.dueFrom} onChange={e=>setFilters(f=>({...f,dueFrom:e.target.value}))}/></label>
@@ -1974,7 +1981,7 @@ function App() {
 function Metric({icon,label,value,tone,helper}) {
   return <div className={`metric-card metric-${tone}`}><div className="metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><small>{helper}</small></div>;
 }
-function MiniStat({label,value}){return <div className="mini-stat"><span>{label}</span><strong>{value}</strong></div>;}
+function MiniStat({label,value,active=false,onClick}){return <button type="button" className={`mini-stat ${active?"is-active":""}`} onClick={onClick} aria-pressed={active} title={active?`Clear ${label} quick filter`:`Show ${label} tasks`}><span>{label}</span><strong>{value}</strong></button>;}
 function CompactTask({task,business,onClick,today}){
   const due=isOverdue(task,today),soon=isDueSoon(task,today);
   return <button className="compact-task" onClick={onClick}><span className={`compact-dot ${due?"dot-coral":soon?"dot-amber":""}`}/><span className="compact-task-main"><strong>{task.title}</strong><small>{business?.name||"Business"} · {relativeDeadline(task,today)}</small></span><ArrowUpRight size={14}/></button>;
