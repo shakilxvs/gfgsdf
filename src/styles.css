@@ -4499,3 +4499,55 @@ select:not([multiple]):disabled {
     min-width: 150px;
   }
 }
+
+
+/* Refine compact progress spacing and distinguish business-page progress. */
+.task-progress-percent {
+  left: clamp(28px, calc(var(--progress-position) - 8px), calc(100% - 58px));
+}
+.overview-inline-progress {
+  width: 320px;
+  min-width: 280px;
+}
+.business-summary .business-inline-progress {
+  width: 280px;
+  min-width: 250px;
+}
+.business-progress-label {
+  flex: 0 0 auto;
+  color: #68716a;
+  font: 700 10px Manrope, system-ui, sans-serif;
+  letter-spacing: .05px;
+}
+@media (max-width: 900px) {
+  .overview-inline-progress {
+    width: 295px;
+    min-width: 260px;
+  }
+  .business-summary .business-inline-progress {
+    width: 260px;
+    min-width: 230px;
+  }
+}
+@media (max-width: 650px) {
+  .overview-inline-progress {
+    width: 250px;
+    min-width: 200px;
+    flex: 0 1 250px;
+  }
+  .business-summary .business-inline-progress {
+    width: 240px;
+    min-width: 190px;
+    flex: 0 1 240px;
+  }
+}
+@media (max-width: 420px) {
+  .overview-inline-progress {
+    width: min(240px, calc(100vw - 175px));
+    min-width: 140px;
+  }
+  .business-summary .business-inline-progress {
+    width: min(240px, calc(100vw - 110px));
+    min-width: 145px;
+  }
+}
