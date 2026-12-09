@@ -5503,3 +5503,139 @@ select:not([multiple]):disabled {
     width: min(310px, calc(100vw - 70px));
   }
 }
+
+
+/* Final date-card layout: identical pill geometry and readable status labels. */
+.task-calendar-grid {
+  grid-template-rows: repeat(6, minmax(82px, 1fr));
+}
+.task-calendar-day {
+  min-height: 82px;
+  gap: 4px;
+  padding: 6px 7px;
+  isolation: isolate;
+}
+.task-calendar-day-number {
+  flex: 0 0 auto;
+  min-height: 12px;
+  line-height: 12px;
+}
+.task-calendar-day-pill {
+  box-sizing: border-box;
+  height: 18px;
+  min-height: 18px;
+  max-height: 18px;
+  flex: 0 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  line-height: 16px;
+  font-size: 7.5px;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.task-calendar-day-count {
+  align-self: flex-start;
+  min-width: 0;
+  color: #414941;
+  background: rgba(255,255,255,.82);
+  border-color: rgba(60,75,62,.07);
+  font-size: 8px;
+  letter-spacing: 0;
+}
+.task-calendar-day-breakdown {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 3px 4px;
+  margin-top: 0;
+}
+.task-calendar-day-status-pill {
+  width: 100%;
+  min-width: 0;
+  color: #404941;
+  background: rgba(255,255,255,.74);
+  border-color: rgba(60,75,62,.08);
+  font-size: 7px;
+  gap: 3px;
+}
+.task-calendar-day-status-pill i {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  display: block;
+  border-radius: 50%;
+  background: #737d75;
+}
+.task-calendar-day-status-pill b {
+  flex: 0 0 auto;
+  font-size: 7px;
+  font-weight: 850;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.task-calendar-day-status-pill > span {
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  font: 700 7px/1 Manrope, system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-calendar-day-status-pill.status-in-progress i { background: #596fae; }
+.task-calendar-day-status-pill.status-done i { background: #4e8a5c; }
+.task-calendar-day-status-pill.status-delayed i { background: #ad001b; }
+.task-calendar-day.load-packed .task-calendar-day-count {
+  color: #e60023;
+  background: #fff;
+  border-color: #fff;
+}
+.task-calendar-day.load-packed .task-calendar-day-status-pill {
+  color: #39443b;
+  background: #fff;
+  border-color: rgba(255,255,255,.9);
+}
+.task-calendar-day.load-packed .task-calendar-day-status-pill i { background: #65736a; }
+.task-calendar-day.load-packed .task-calendar-day-status-pill.status-in-progress i { background: #596fae; }
+.task-calendar-day.load-packed .task-calendar-day-status-pill.status-done i { background: #4e8a5c; }
+.task-calendar-day.load-packed .task-calendar-day-status-pill.status-delayed i { background: #ad001b; }
+
+/* Past, unfinished deadlines are obvious without pulsing the entire card. */
+.task-calendar-day.is-overdue:not(.is-outside)::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 1px;
+  border: 1.5px solid rgba(230,0,35,.9);
+  border-radius: 9px;
+  pointer-events: none;
+  animation: task-calendar-overdue-ring 1.65s ease-in-out infinite;
+}
+@keyframes task-calendar-overdue-ring {
+  0%, 100% {
+    opacity: .95;
+    box-shadow: 0 0 0 0 rgba(230,0,35,.22);
+  }
+  50% {
+    opacity: .55;
+    box-shadow: 0 0 0 3px rgba(230,0,35,.10);
+  }
+}
+@media (max-width: 760px) {
+  .task-calendar-grid { grid-template-rows: repeat(6, minmax(78px, 1fr)); }
+  .task-calendar-day { min-height: 78px; padding: 5px 4px; gap: 4px; }
+  .task-calendar-day-pill { height: 17px; min-height: 17px; max-height: 17px; flex-basis: 17px; padding: 0 4px; }
+  .task-calendar-day-status-pill { gap: 2px; font-size: 6.5px; }
+  .task-calendar-day-status-pill > span { font-size: 6.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-calendar-day.is-overdue::after { animation: none; }
+}
