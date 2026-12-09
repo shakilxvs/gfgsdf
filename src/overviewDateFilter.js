@@ -66,5 +66,6 @@ export function applyBusinessTaskStatusFilter(tasks,status,today) {
   const source=Array.isArray(tasks)?tasks:[];
   if(!status)return [...source];
   if(status==="delayed")return source.filter(task=>isOverdue(task,today));
+  if(status==="urgent")return source.filter(task=>isOpen(task)&&(task.priority==="urgent"||isDueSoon(task,today)));
   return source.filter(task=>task.status===status);
 }
