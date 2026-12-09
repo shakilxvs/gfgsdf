@@ -5944,6 +5944,7 @@ select:not([multiple]):disabled {
   width: auto;
   min-width: 0;
   max-width: none;
+  flex: 0 0 auto;
   margin: 0;
   align-self: center;
   color: #39423b;
