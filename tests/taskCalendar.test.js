@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   filterCalendarTasks,
+  getCalendarCategoryOptions,
   getCalendarDayCounts,
   getCalendarDayStatusCounts,
   getCalendarGridDates,
@@ -100,4 +101,41 @@ test("completed tasks stay Done even when their original deadline is in the past
   ], "2026-12-09");
   assert.equal(result["2026-12-01"].done, 1);
   assert.equal(result["2026-12-01"].delayed, 0);
+});
+
+test("category filter options deduplicate matching names across assigned businesses", () => {
+  const options = getCalendarCategoryOptions([
+    { id: "a1", business_id: "b1", name: "Ads & Campaigns" },
+    { id: "a2", business_id: "b2", name: "Ads & Campaigns" },
+    { id: "a3", business_id: "b3", name: " ads & campaigns " },
+    { id: "c1", business_id: "b1", name: "Analytics" }
+  ]);
+  assert.equal(options.length, 2);
+  const ads = options.find(option => option.key === "ads & campaigns");
+  assert.deepEqual(ads.ids, ["a1", "a2", "a3"]);
+  assert.equal(ads.businessCount, 3);
+});
+
+test("category filter options are scoped to the selected assigned business", () => {
+  const options = getCalendarCategoryOptions([
+    { id: "a1", business_id: "b1", name: "Ads & Campaigns" },
+    { id: "a2", business_id: "b2", name: "Ads & Campaigns" },
+    { id: "c1", business_id: "b1", name: "Analytics" }
+  ], "b1");
+  assert.deepEqual(options.map(option => option.name), ["Ads & Campaigns", "Analytics"]);
+  assert.deepEqual(options[0].ids, ["a1"]);
+  assert.equal(options[0].businessCount, 1);
+});
+
+test("selecting a shared category name filters all matching category IDs without crossing access scope", () => {
+  const sharedCategoryTasks = [
+    { id: "a1", business_id: "b1", deadline: "2026-12-12", status: "todo", category_id: "cat-b1" },
+    { id: "a2", business_id: "b2", deadline: "2026-12-12", status: "done", category_id: "cat-b2" },
+    { id: "a3", business_id: "unassigned", deadline: "2026-12-12", status: "todo", category_id: "cat-hidden" },
+    { id: "a4", business_id: "b1", deadline: "2026-12-12", status: "todo", category_id: "other" }
+  ];
+  const visible = filterCalendarTasks(sharedCategoryTasks, businesses, {
+    categoryIds: ["cat-b1", "cat-b2"]
+  }, "2026-12-09");
+  assert.deepEqual(visible.map(task => task.id), ["a1", "a2"]);
 });

@@ -5257,3 +5257,249 @@ select:not([multiple]):disabled {
   background: #e60023;
 }
 .task-calendar-day.is-outside.load-packed .task-calendar-day-number { color: #fff; }
+
+
+/* Final calendar refinement: mute adjacent months, clarify compact counts and polish category picker. */
+.task-calendar-day.is-outside,
+.task-calendar-day.is-outside.load-packed {
+  opacity: .19;
+  filter: saturate(.38) blur(.12px);
+  box-shadow: none;
+}
+.task-calendar-day.is-outside:hover {
+  opacity: .32;
+  filter: saturate(.5);
+}
+.task-calendar-day.is-outside.is-selected {
+  opacity: .55;
+  filter: none;
+}
+.task-calendar-day.load-free {
+  border-color: #dcefe0;
+  background: #f0faf2;
+}
+.task-calendar-day.load-free:hover,
+.task-calendar-day.load-free.is-selected {
+  background: #e8f7eb;
+}
+.task-calendar-day-free-dot {
+  width: 9px;
+  height: 9px;
+  margin: 9px 0 0 2px;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22,163,74,.13), 0 0 7px rgba(22,163,74,.18);
+}
+.task-calendar-day {
+  min-height: 72px;
+  gap: 4px;
+}
+.task-calendar-day-count {
+  min-height: 18px;
+  max-width: 100%;
+  padding: 2px 6px;
+  font-size: 9px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.task-calendar-day-breakdown {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 5px;
+  margin-top: 1px;
+}
+.task-calendar-day-status-count {
+  min-width: 0;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  overflow: visible;
+  color: #4e5b51;
+  font-size: 7px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.task-calendar-day-status-count i {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+}
+.task-calendar-day-status-count b {
+  flex: 0 0 auto;
+  font-size: 7px;
+}
+.task-calendar-day-status-count small {
+  display: block;
+  min-width: 0;
+  overflow: visible;
+  color: inherit;
+  background: transparent;
+  font-size: 6.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  letter-spacing: -.08px;
+}
+.task-calendar-day-status-count.status-in-progress small { font-size: 6px; }
+.task-calendar-day.load-packed .task-calendar-day-status-count {
+  color: #fff;
+}
+.task-calendar-day.load-packed .task-calendar-day-status-count i {
+  background: #fff;
+}
+.task-calendar-day.load-packed .task-calendar-day-count {
+  color: #e60023;
+  background: #fff;
+}
+.task-calendar-category-filter {
+  position: relative;
+  z-index: 8;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.task-calendar-filter-label {
+  color: #8b938c;
+  font-size: 9px;
+  font-weight: 700;
+}
+.task-calendar-category-trigger {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid #e8eae6;
+  border-radius: 8px;
+  color: #4c554e;
+  background: #fbfcfa;
+  font: 550 10px Manrope, system-ui, sans-serif;
+  text-align: left;
+  transition: border-color .12s, background .12s, box-shadow .12s;
+}
+.task-calendar-category-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-calendar-category-trigger > svg { flex: 0 0 auto; color: #858d85; }
+.task-calendar-category-trigger:hover,
+.task-calendar-category-trigger.is-open {
+  border-color: #e6a7b3;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(255,240,242,.8);
+}
+.task-calendar-category-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(310px, calc(100vw - 64px));
+  padding: 9px;
+  border: 1px solid #e7e9e4;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 16px 42px rgba(34,40,35,.16), 0 3px 10px rgba(34,40,35,.06);
+}
+.task-calendar-category-search {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px;
+  border: 1px solid #eceee9;
+  border-radius: 9px;
+  color: #929a92;
+  background: #fafbf9;
+}
+.task-calendar-category-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: #3b443d;
+  background: transparent;
+  font: 500 10px Manrope, system-ui, sans-serif;
+}
+.task-calendar-category-search input::placeholder { color: #a6ada6; }
+.task-calendar-category-search > button {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border: 0;
+  color: #929a92;
+  background: transparent;
+}
+.task-calendar-category-options {
+  max-height: 270px;
+  display: grid;
+  gap: 2px;
+  overflow: auto;
+  margin-top: 7px;
+  padding-right: 2px;
+}
+.task-calendar-category-option {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  color: #515a52;
+  background: transparent;
+  font: 550 10px Manrope, system-ui, sans-serif;
+  text-align: left;
+}
+.task-calendar-category-option:hover { background: #f7f8f5; }
+.task-calendar-category-option.is-selected {
+  color: #c71936;
+  background: #fff0f2;
+}
+.task-calendar-category-option > svg { flex: 0 0 auto; color: #c71936; }
+.task-calendar-category-option-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.task-calendar-category-option-copy strong {
+  overflow: hidden;
+  color: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-calendar-category-option-copy small {
+  color: #9aa199;
+  font-size: 8px;
+  font-weight: 500;
+}
+.task-calendar-category-empty {
+  margin: 0;
+  padding: 15px 9px;
+  color: #929a92;
+  font-size: 10px;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .task-calendar-day { min-height: 72px; }
+  .task-calendar-day-status-count { gap: 2px; }
+  .task-calendar-day-status-count small { font-size: 6px; }
+  .task-calendar-day-status-count.status-in-progress small { font-size: 5.6px; }
+  .task-calendar-category-menu {
+    left: 0;
+    right: auto;
+    width: min(310px, calc(100vw - 70px));
+  }
+}

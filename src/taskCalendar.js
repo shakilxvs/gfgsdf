@@ -26,6 +26,8 @@ export function filterCalendarTasks(tasks, businesses, filters = {}, today) {
     const deadline = String(task.deadline || "").slice(0, 10);
     if (!deadline || !allowedBusinessIds.has(String(task.business_id))) return false;
     if (filters.businessId && String(task.business_id) !== String(filters.businessId)) return false;
+    if (Array.isArray(filters.categoryIds) && filters.categoryIds.length > 0 &&
+      !filters.categoryIds.map(String).includes(String(task.category_id || ""))) return false;
     if (filters.categoryId && String(task.category_id || "") !== String(filters.categoryId)) return false;
 
     const overdue = task.status !== "done" && today && deadline < today;
@@ -100,4 +102,31 @@ export function getCalendarDayStatusCounts(tasks, today) {
     counts[deadline] = day;
   }
   return counts;
+}
+
+export function getCalendarCategoryOptions(categories, businessId = "") {
+  const groups = new Map();
+  for (const category of categories || []) {
+    if (businessId && String(category.business_id) !== String(businessId)) continue;
+    const name = String(category.name || "").trim();
+    const id = String(category.id || "");
+    if (!name || !id) continue;
+    const key = name.toLocaleLowerCase();
+    const group = groups.get(key) || {
+      key,
+      name,
+      ids: [],
+      businessIds: []
+    };
+    if (!group.ids.includes(id)) group.ids.push(id);
+    const ownerId = String(category.business_id || "");
+    if (ownerId && !group.businessIds.includes(ownerId)) group.businessIds.push(ownerId);
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map(group => ({
+      ...group,
+      businessCount: group.businessIds.length
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
