@@ -6087,3 +6087,132 @@ select:not([multiple]):disabled {
   .task-calendar-day-status-pill b { font-size: 9px; }
   .task-calendar-free-state { height: 25px; min-height: 25px; font-size: 9px; }
 }
+
+
+/* Calendar finishing touches: right-aligned task count, icon counters, plain FREE. */
+.task-calendar-day-topline {
+  justify-content: space-between;
+}
+.task-calendar-day-count {
+  width: auto;
+  min-width: 0;
+  max-width: calc(100% - 28px);
+  flex: 0 0 auto;
+  margin-left: auto;
+  gap: 5px;
+  padding: 0 8px;
+  justify-content: center;
+  color: #39423b;
+  background: #fff;
+  border-color: #e7e9e5;
+}
+.task-calendar-day-count svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  display: block;
+  color: #68756b;
+}
+.task-calendar-day-count b {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.task-calendar-day-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 5px;
+}
+.task-calendar-day-status-pill {
+  min-width: 42px;
+  height: 21px;
+  min-height: 21px;
+  max-height: 21px;
+  padding: 0 7px;
+  gap: 5px;
+}
+.task-calendar-day-status-pill svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+/* Only cards with 3+ status types get the compact two-column icon layout. */
+.task-calendar-day.has-many-statuses .task-calendar-day-breakdown {
+  display: grid;
+  width: max-content;
+  max-width: 100%;
+  grid-template-columns: repeat(2, max-content);
+  grid-auto-rows: 18px;
+  align-content: start;
+  gap: 4px;
+}
+.task-calendar-day.has-many-statuses .task-calendar-day-status-pill {
+  width: auto;
+  min-width: 34px;
+  max-width: 100%;
+  height: 18px;
+  min-height: 18px;
+  max-height: 18px;
+  gap: 4px;
+  padding: 0 5px;
+  border-radius: 6px;
+}
+.task-calendar-day.has-many-statuses .task-calendar-day-status-pill svg {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+}
+.task-calendar-day.has-many-statuses .task-calendar-day-status-pill b {
+  font-size: 9px;
+}
+
+/* FREE is plain centered text: no dot, background, border or pill. */
+.task-calendar-free-state {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  display: block;
+  align-self: stretch;
+  margin: auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: #31804b;
+  background: transparent;
+  text-align: center;
+  font: 800 10px/1.2 Manrope, system-ui, sans-serif;
+  letter-spacing: .65px;
+  box-shadow: none;
+}
+.task-calendar-day.load-packed .task-calendar-free-state {
+  color: #fff;
+  background: transparent;
+}
+.task-calendar-day.is-outside .task-calendar-free-state { opacity: .65; }
+
+@media (max-width: 760px) {
+  .task-calendar-day-count { gap: 4px; padding: 0 6px; }
+  .task-calendar-day-count svg { width: 11px; height: 11px; flex-basis: 11px; }
+  .task-calendar-day-count b { font-size: 9px; }
+  .task-calendar-day.has-many-statuses .task-calendar-day-breakdown {
+    grid-template-columns: repeat(2, max-content);
+    grid-auto-rows: 17px;
+    gap: 3px;
+  }
+  .task-calendar-day.has-many-statuses .task-calendar-day-status-pill {
+    height: 17px;
+    min-height: 17px;
+    max-height: 17px;
+    min-width: 31px;
+    padding: 0 4px;
+  }
+  .task-calendar-day.has-many-statuses .task-calendar-day-status-pill svg {
+    width: 10px;
+    height: 10px;
+    flex-basis: 10px;
+  }
+  .task-calendar-free-state { font-size: 9px; }
+}

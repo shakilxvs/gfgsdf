@@ -134,3 +134,9 @@ export function getCalendarCategoryOptions(categories, businessId = "") {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+
+export function getCalendarActiveStatusCount(day = {}) {
+  return ["todo", "inProgress", "done", "delayed"]
+    .filter(key => Number(day[key] || 0) > 0).length;
+}

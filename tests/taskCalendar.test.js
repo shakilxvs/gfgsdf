@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   filterCalendarTasks,
   getCalendarCategoryOptions,
+  getCalendarActiveStatusCount,
   getCalendarDayCounts,
   getCalendarDayStatusCounts,
   getCalendarGridDates,
@@ -163,4 +164,11 @@ test("overdue dates expose Delayed instead of To do or In progress", () => {
   assert.deepEqual(counts["2026-12-12"], {
     total: 2, todo: 1, inProgress: 1, done: 0, delayed: 0
   });
+});
+
+
+test("calendar status density becomes compact only when at least three status types are present", () => {
+  assert.equal(getCalendarActiveStatusCount({ todo: 5, inProgress: 1, done: 7, delayed: 0 }), 3);
+  assert.equal(getCalendarActiveStatusCount({ todo: 1, inProgress: 0, done: 1, delayed: 0 }), 2);
+  assert.equal(getCalendarActiveStatusCount({ todo: 0, inProgress: 0, done: 0, delayed: 1 }), 1);
 });
