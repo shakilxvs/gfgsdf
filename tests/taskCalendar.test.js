@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   filterCalendarTasks,
   getCalendarDayCounts,
+  getCalendarDayStatusCounts,
   getCalendarGridDates,
   getCalendarMonthLabel,
   getCalendarMonthSummary
@@ -77,4 +78,26 @@ test("monthly summary identifies scheduled days and free days", () => {
 
 test("month label is stable and readable", () => {
   assert.equal(getCalendarMonthLabel("2026-12-01"), "December 2026");
+});
+
+test("date status breakdown separates To do, In progress, Done, and overdue Delayed", () => {
+  const result = filterCalendarTasks(tasks, businesses, {}, "2026-12-09");
+  const counts = getCalendarDayStatusCounts(result, "2026-12-09");
+  assert.deepEqual(counts["2026-12-12"], {
+    total: 2, todo: 1, inProgress: 0, done: 1, delayed: 0
+  });
+  assert.deepEqual(counts["2026-12-15"], {
+    total: 1, todo: 0, inProgress: 1, done: 0, delayed: 0
+  });
+  assert.deepEqual(counts["2026-12-01"], {
+    total: 1, todo: 0, inProgress: 0, done: 0, delayed: 1
+  });
+});
+
+test("completed tasks stay Done even when their original deadline is in the past", () => {
+  const result = getCalendarDayStatusCounts([
+    { id: "done-old", deadline: "2026-12-01", status: "done" }
+  ], "2026-12-09");
+  assert.equal(result["2026-12-01"].done, 1);
+  assert.equal(result["2026-12-01"].delayed, 0);
 });
