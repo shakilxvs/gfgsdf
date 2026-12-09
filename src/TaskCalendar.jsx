@@ -291,10 +291,10 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
               const selected = date === selectedDate;
               const hasDelayedTasks = day.delayed > 0;
               const statusParts = [
-                { key: "todo", label: "To do", value: day.todo },
-                { key: "in-progress", label: "In progress", value: day.inProgress },
-                { key: "done", label: "Done", value: day.done },
-                { key: "delayed", label: "Delayed", value: day.delayed }
+                { key: "todo", label: "To do", compactLabel: "To do", value: day.todo },
+                { key: "in-progress", label: "In progress", compactLabel: "In prog.", value: day.inProgress },
+                { key: "done", label: "Done", compactLabel: "Done", value: day.done },
+                { key: "delayed", label: "Delayed", compactLabel: "Delayed", value: day.delayed }
               ];
               const statusSummary = statusParts.map(item => `${item.value} ${item.label}`).join(", ");
               return <button
@@ -305,19 +305,19 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
                 aria-pressed={selected}
                 aria-label={`${longDateLabel(date)}, ${count} ${count === 1 ? "task" : "tasks"} due. ${statusSummary}`}
               >
-                <span className="task-calendar-day-number">{Number(date.slice(-2))}</span>
+                <span className="task-calendar-day-topline">
+                  <span className="task-calendar-day-number">{Number(date.slice(-2))}</span>
+                  {count > 0 && <span className="task-calendar-day-pill task-calendar-day-count">{count} {count === 1 ? "task" : "tasks"}</span>}
+                </span>
                 {count > 0
-                  ? <>
-                      <span className="task-calendar-day-pill task-calendar-day-count">{count} {count === 1 ? "task" : "tasks"}</span>
-                      <span className="task-calendar-day-breakdown">
-                        {statusParts.filter(item => item.value > 0).map(item =>
-                          <span className={`task-calendar-day-pill task-calendar-day-status-pill status-${item.key}`} key={item.key} title={`${item.value} ${item.label}`}>
-                            <i aria-hidden="true"/><b>{item.value}</b><span>{item.label}</span>
-                          </span>
-                        )}
-                      </span>
-                    </>
-                  : <span className="task-calendar-day-free-dot" aria-label="Free day"/>}
+                  ? <span className="task-calendar-day-breakdown">
+                      {statusParts.filter(item => item.value > 0).map(item =>
+                        <span className={`task-calendar-day-pill task-calendar-day-status-pill status-${item.key}`} key={item.key} title={`${item.value} ${item.label}`}>
+                          <i aria-hidden="true"/><b>{item.value}</b><span>{item.compactLabel}</span>
+                        </span>
+                      )}
+                    </span>
+                  : <span className="task-calendar-free-state"><i aria-hidden="true"/><span>FREE</span></span>}
               </button>;
             })}
           </div>
