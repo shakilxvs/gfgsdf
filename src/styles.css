@@ -5247,3 +5247,13 @@ select:not([multiple]):disabled {
 @media (prefers-reduced-motion: reduce) {
   .task-calendar-task-status .task-status-icon-spin { animation: none; }
 }
+
+.task-calendar-legend .legend-free { background: #22c55e; }
+.task-calendar-legend .legend-light { background: #e6c65a; }
+.task-calendar-legend .legend-busy { background: #db8580; }
+.task-calendar-legend .legend-packed { background: #e60023; }
+.task-calendar-day.is-outside.load-packed {
+  border-color: #e60023;
+  background: #e60023;
+}
+.task-calendar-day.is-outside.load-packed .task-calendar-day-number { color: #fff; }
