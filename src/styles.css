@@ -4355,7 +4355,7 @@ select:not([multiple]):disabled {
 .overview-inline-progress{width:clamp(280px,35vw,480px);min-width:250px}
 .business-summary .business-inline-progress{width:clamp(250px,25vw,360px);min-width:230px}
 .task-progress-track{position:relative;display:block;width:100%;height:100%;overflow:hidden;border-radius:999px;background:#fceef1}
-.overview-inline-progress .task-progress-track>i,.business-summary .business-inline-progress .task-progress-track>i{position:absolute;z-index:0;top:0;bottom:0;left:0;width:var(--unused);height:100%;min-width:0;border-radius:999px;background:linear-gradient(90deg,#c91432,#e60023);transition:width .28s ease}
+.overview-inline-progress .task-progress-track>i,.business-summary .business-inline-progress .task-progress-track>i{position:absolute;z-index:0;top:0;bottom:0;left:0;height:100%;min-width:0;border-radius:999px;background:linear-gradient(90deg,#c91432,#e60023);transition:width .28s ease}
 .task-progress-percent{top:50%;left:clamp(42px,var(--progress-position),calc(100% - 92px));transform:translate(-100%,-50%);font-size:12px;font-weight:800}
 .task-progress-percent.is-low{left:8px;transform:translateY(-50%)}
 .task-progress-count{position:absolute;z-index:2;top:50%;right:9px;transform:translateY(-50%);padding:4px 7px;border:1px solid rgba(217,184,192,.62);border-radius:999px;background:rgba(255,255,255,.94);color:#292d29;font:800 12px/1 Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 2px rgba(44,30,34,.06)}
