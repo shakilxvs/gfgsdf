@@ -1,0 +1,78 @@
+function toDateKey(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+export function getCalendarGridDates(monthStart) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(monthStart || ""))) {
+    throw new Error("Calendar month must be a YYYY-MM-DD date.");
+  }
+  const firstDay = new Date(`${monthStart.slice(0, 7)}-01T00:00:00.000Z`);
+  const gridStart = new Date(firstDay);
+  gridStart.setUTCDate(gridStart.getUTCDate() - firstDay.getUTCDay());
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setUTCDate(gridStart.getUTCDate() + index);
+    return toDateKey(date);
+  });
+}
+
+export function filterCalendarTasks(tasks, businesses, filters = {}, today) {
+  const allowedBusinessIds = new Set((businesses || [])
+    .filter(business => !business.archived)
+    .map(business => String(business.id)));
+
+  return (tasks || []).filter(task => {
+    const deadline = String(task.deadline || "").slice(0, 10);
+    if (!deadline || !allowedBusinessIds.has(String(task.business_id))) return false;
+    if (filters.businessId && String(task.business_id) !== String(filters.businessId)) return false;
+    if (filters.categoryId && String(task.category_id || "") !== String(filters.categoryId)) return false;
+
+    const overdue = task.status !== "done" && today && deadline < today;
+    if (filters.status === "open" && task.status === "done") return false;
+    if (filters.status === "todo" && task.status !== "todo") return false;
+    if (filters.status === "in_progress" && task.status !== "in_progress") return false;
+    if (filters.status === "done" && task.status !== "done") return false;
+    if (filters.status === "overdue" && !overdue) return false;
+
+    if (filters.priority && task.priority !== filters.priority) return false;
+    return true;
+  });
+}
+
+export function getCalendarDayCounts(tasks) {
+  const counts = Object.create(null);
+  for (const task of tasks || []) {
+    const deadline = String(task.deadline || "").slice(0, 10);
+    if (deadline) counts[deadline] = (counts[deadline] || 0) + 1;
+  }
+  return counts;
+}
+
+export function getCalendarMonthSummary(tasks, monthStart) {
+  const monthKey = String(monthStart || "").slice(0, 7);
+  const monthTasks = (tasks || []).filter(task =>
+    String(task.deadline || "").slice(0, 7) === monthKey
+  );
+  const dayCounts = getCalendarDayCounts(monthTasks);
+  const busyDates = Object.keys(dayCounts);
+  const [year, month] = monthKey.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const busiestDate = busyDates.sort((a, b) =>
+    dayCounts[b] - dayCounts[a] || a.localeCompare(b)
+  )[0] || null;
+
+  return {
+    taskCount: monthTasks.length,
+    busyDays: busyDates.length,
+    freeDays: Math.max(0, daysInMonth - busyDates.length),
+    busiestDate,
+    busiestCount: busiestDate ? dayCounts[busiestDate] : 0,
+    daysInMonth
+  };
+}
+
+export function getCalendarMonthLabel(monthStart) {
+  const date = new Date(`${String(monthStart).slice(0, 7)}-01T00:00:00.000Z`);
+  return date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}
