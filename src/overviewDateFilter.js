@@ -42,8 +42,8 @@ export function filterOverviewTasks(tasks,rangeOptions) {
 /** Apply status and priority filters to the one Overview dataset. */
 export function applyOverviewTaskFilters(tasks,filters,today) {
   let result=[...tasks];
-  if(filters.status==="open")result=result.filter(task=>task.status==="todo"&&!isOverdue(task,today));
-  if(filters.status==="in_progress")result=result.filter(task=>task.status==="in_progress"&&!isOverdue(task,today));
+  if(filters.status==="open")result=result.filter(task=>task.status==="todo");
+  if(filters.status==="in_progress")result=result.filter(task=>task.status==="in_progress");
   if(filters.status==="delayed")result=result.filter(task=>isOverdue(task,today));
   if(filters.status==="completed")result=result.filter(task=>task.status==="done");
   if(filters.status==="urgent")result=result.filter(task=>isOpen(task)&&(task.priority==="urgent"||isDueSoon(task,today)));
@@ -51,13 +51,23 @@ export function applyOverviewTaskFilters(tasks,filters,today) {
   return result;
 }
 
-/** Dashboard cards and progress are calculated from exactly the visible task set. */
+/** Dashboard summary counts use the date-scoped dataset and stay stable during status filtering. */
 export function getOverviewMetrics(tasks,today) {
   const completed=tasks.filter(task=>task.status==="done").length;
-  const open=tasks.filter(isOpen);
-  const delayed=open.filter(task=>isOverdue(task,today)).length;
-  const urgent=open.filter(task=>task.priority==="urgent"||isDueSoon(task,today)).length;
-  return {total:tasks.length,open:open.length,completed,urgent,delayed,progress:tasks.length?Math.round(completed/tasks.length*100):0};
+  const open=tasks.filter(task=>task.status==="todo");
+  const inProgress=tasks.filter(task=>task.status==="in_progress");
+  const active=tasks.filter(isOpen);
+  const delayed=active.filter(task=>isOverdue(task,today)).length;
+  const urgent=active.filter(task=>task.priority==="urgent"||isDueSoon(task,today)).length;
+  return {
+    total:tasks.length,
+    open:open.length,
+    inProgress:inProgress.length,
+    completed,
+    urgent,
+    delayed,
+    progress:tasks.length?Math.round(completed/tasks.length*100):0
+  };
 }
 
 

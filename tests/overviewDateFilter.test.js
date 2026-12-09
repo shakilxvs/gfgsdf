@@ -28,6 +28,8 @@ test("All time keeps every task; invalid custom ranges return none",()=>{
 
 test("status and priority filters operate on the shared dataset",()=>{
   const tasks=[task("todo",{deadline:TODAY,priority:"high"}),task("progress",{deadline:"2026-11-29",status:"in_progress",priority:"urgent"}),task("done",{deadline:TODAY,status:"done",priority:"high"}),task("delayed",{deadline:"2026-11-27"})];
+  assert.deepEqual(applyOverviewTaskFilters(tasks,{status:"open",priority:"all"},TODAY).map(item=>item.id),["todo","delayed"]);
+  assert.deepEqual(applyOverviewTaskFilters(tasks,{status:"in_progress",priority:"all"},TODAY).map(item=>item.id),["progress"]);
   assert.deepEqual(applyOverviewTaskFilters(tasks,{status:"completed",priority:"all"},TODAY).map(item=>item.id),["done"]);
   assert.deepEqual(applyOverviewTaskFilters(tasks,{status:"urgent",priority:"urgent"},TODAY).map(item=>item.id),["progress"]);
   assert.deepEqual(applyOverviewTaskFilters(tasks,{status:"delayed",priority:"all"},TODAY).map(item=>item.id),["delayed"]);
@@ -35,9 +37,11 @@ test("status and priority filters operate on the shared dataset",()=>{
 
 test("cards and progress use the exact task subset",()=>{
   const tasks=[task("todo",{deadline:TODAY,priority:"urgent"}),task("progress",{deadline:"2026-11-29",status:"in_progress"}),task("done",{deadline:TODAY,status:"done",priority:"high"}),task("delayed",{deadline:"2026-11-27"})];
-  assert.deepEqual(getOverviewMetrics(tasks,TODAY),{total:4,open:3,completed:1,urgent:2,delayed:1,progress:25});
+  assert.deepEqual(getOverviewMetrics(tasks,TODAY),{total:4,open:2,inProgress:1,completed:1,urgent:2,delayed:1,progress:25});
   const onlyDone=applyOverviewTaskFilters(tasks,{status:"completed",priority:"all"},TODAY);
-  assert.deepEqual(getOverviewMetrics(onlyDone,TODAY),{total:1,open:0,completed:1,urgent:0,delayed:0,progress:100});
+  assert.deepEqual(getOverviewMetrics(onlyDone,TODAY),{total:1,open:0,inProgress:0,completed:1,urgent:0,delayed:0,progress:100});
+  // Quick-filtering the visible task list must not recalculate the cards or overall progress.
+  assert.deepEqual(getOverviewMetrics(tasks,TODAY),{total:4,open:2,inProgress:1,completed:1,urgent:2,delayed:1,progress:25});
 });
 
 
