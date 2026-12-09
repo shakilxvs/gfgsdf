@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import TaskCalendar from "./TaskCalendar.jsx";
 import {
   Activity, AlarmClock, Archive, ArrowDownWideNarrow, ArrowLeft, ArrowUpRight,
   Bell, BriefcaseBusiness, CalendarDays, Check, CheckCheck, ChevronDown,
@@ -1461,6 +1462,7 @@ function App() {
   const [firebaseAuthEnabled,setFirebaseAuthEnabled]=useState(false);
   const [accountDetails,setAccountDetails]=useState(null);
   const [accountOpen,setAccountOpen]=useState(false);
+  const [calendarOpen,setCalendarOpen]=useState(false);
   const [active,setActive]=useState(()=>{
     try{
       return new URLSearchParams(window.location.search).get("business")||"overview";
@@ -1900,6 +1902,7 @@ function App() {
           </div>
         </nav>
         <div className="topbar-right">
+          <button type="button" className="activity-trigger calendar-trigger" aria-label="Open calendar" title="Calendar" onClick={()=>setCalendarOpen(true)}><CalendarDays size={18}/></button>
           {isOwner&&<button type="button" className="activity-trigger" aria-label="Workspace activity" title="Workspace activity" onClick={openActivity}><Bell size={18}/>{activityItems.filter(item=>!activitySeenAt||new Date(item.created_at).getTime()>Date.parse(activitySeenAt)).length>0&&<span>{activityItems.filter(item=>!activitySeenAt||new Date(item.created_at).getTime()>Date.parse(activitySeenAt)).length}</span>}</button>}
           {writableBusinesses.length>0&&<Button onClick={openNewTask}><Plus size={16}/> New task</Button>}
         </div>
@@ -2033,6 +2036,7 @@ function App() {
     {activityOpen&&isOwner&&<ActivityFeed items={activityItems} onClose={()=>setActivityOpen(false)}/>}
     {settingsOpen&&isOwner&&<WorkspaceSettings onClose={()=>setSettingsOpen(false)} notify={notify} emailConfigured={emailConfigured} requestConfirmation={requestConfirmation} onOpenTeamAccess={()=>{setSettingsOpen(false);setModal("users");}}/>}
     {accountOpen&&<AccountSettings account={accountDetails||sessionUser} onClose={()=>setAccountOpen(false)} onSave={saveAccount}/>}
+    {calendarOpen&&<TaskCalendar tasks={tasks} businesses={businesses} categories={categories} today={today} onClose={()=>setCalendarOpen(false)} onViewTask={task=>{setCalendarOpen(false);setViewingTask(task);}}/>}
     {confirmDialog&&<ConfirmDialog config={confirmDialog} onCancel={()=>settleConfirmation(false)} onConfirm={()=>settleConfirmation(true)}/>}
     {toast&&<div className="toast-message"><Check size={15}/>{toast}</div>}
   </div>;
