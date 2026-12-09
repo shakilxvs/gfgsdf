@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight, CalendarCheck, CalendarDays, ChevronDown, ChevronLeft,
-  ChevronRight, CircleAlert, CircleCheck, CircleDot, LoaderCircle, Search, X
+  ChevronRight, CircleAlert, CircleCheck, CircleDot, ListChecks, LoaderCircle, Search, X
 } from "lucide-react";
 import {
   filterCalendarTasks, getCalendarCategoryOptions, getCalendarDayCounts,
-  getCalendarDayStatusCounts, getCalendarGridDates, getCalendarMonthLabel,
+  getCalendarDayStatusCounts, getCalendarActiveStatusCount, getCalendarGridDates, getCalendarMonthLabel,
   getCalendarMonthSummary
 } from "./taskCalendar.js";
 
@@ -299,34 +299,38 @@ export default function TaskCalendar({ tasks, businesses, categories, today, onC
                 { key: "done", label: "Completed", value: day.done, Icon: CircleCheck },
                 { key: "delayed", label: "Delayed", value: day.delayed, Icon: CircleAlert }
               ];
+              const visibleStatusParts = statusParts.filter(item => item.value > 0);
+              const compactStatuses = getCalendarActiveStatusCount(day) >= 3;
               const statusSummary = statusParts.map(item => `${item.value} ${item.label}`).join(", ");
               return <button
                 type="button"
                 key={date}
-                className={`task-calendar-day ${currentMonth ? "" : "is-outside"} ${todayDate ? "is-today" : ""} ${selected ? "is-selected" : ""} ${hasDelayedTasks ? "is-overdue" : ""} load-${load}`}
+                className={`task-calendar-day ${currentMonth ? "" : "is-outside"} ${todayDate ? "is-today" : ""} ${selected ? "is-selected" : ""} ${hasDelayedTasks ? "is-overdue" : ""} ${compactStatuses ? "has-many-statuses" : ""} load-${load}`}
                 onClick={() => selectDate(date)}
                 aria-pressed={selected}
                 aria-label={`${longDateLabel(date)}, ${count} ${count === 1 ? "task" : "tasks"} due. ${statusSummary}`}
               >
                 <span className="task-calendar-day-topline">
                   <span className="task-calendar-day-number">{Number(date.slice(-2))}</span>
-                  {count > 0 && <span className="task-calendar-day-pill task-calendar-day-count">{count} {count === 1 ? "task" : "tasks"}</span>}
+                  {count > 0 && <span className="task-calendar-day-pill task-calendar-day-count" aria-label={`${count} tasks`}>
+                    <ListChecks size={12} strokeWidth={2.2}/><b>{count}</b>
+                  </span>}
                 </span>
                 {count > 0
                   ? <span className="task-calendar-day-breakdown">
-                      {statusParts.filter(item => item.value > 0).map(item =>
+                      {visibleStatusParts.map(item =>
                         <span
                           className={`task-calendar-day-pill task-calendar-day-status-pill status-${item.key}`}
                           key={item.key}
                           title={`${item.value} ${item.label}`}
                           aria-label={`${item.value} ${item.label}`}
                         >
-                          <item.Icon size={13} strokeWidth={2.2} className={item.animated ? "task-status-icon-spin" : ""}/>
+                          <item.Icon size={compactStatuses ? 11 : 13} strokeWidth={2.2} className={item.animated ? "task-status-icon-spin" : ""}/>
                           <b>{item.value}</b>
                         </span>
                       )}
                     </span>
-                  : <span className="task-calendar-free-state"><i aria-hidden="true"/><span>FREE</span></span>}
+                  : <span className="task-calendar-free-state">FREE</span>}
               </button>;
             })}
           </div>
