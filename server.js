@@ -16,6 +16,7 @@ import { sanitizeTaskDescription, taskDescriptionToPlainText, taskDescriptionToW
 import { cert, getApps as getFirebaseAdminApps, initializeApp as initializeFirebaseAdmin } from "firebase-admin/app";
 import { getAuth as getFirebaseAdminAuth } from "firebase-admin/auth";
 import { FIREBASE_CONFIG } from "./src/firebaseConfig.js";
+import { normalizeFirebaseEmail } from "./src/firebaseEmail.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 pg.types.setTypeParser(1082, value => value);
@@ -1254,7 +1255,8 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
   try {
     const username = String(req.body?.username || "").trim();
     const displayName = String(req.body?.display_name || username).trim();
-    const email = String(req.body?.email || "").trim() || null;
+    const emailInput = String(req.body?.email || "").trim();
+    const email = FIREBASE_AUTH_ENABLED ? normalizeFirebaseEmail(emailInput) : (emailInput || null);
     const whatsappNumber = normalizeWhatsAppNumber(req.body?.whatsapp_number);
     const whatsappEnabled = req.body?.whatsapp_notifications_enabled === true;
     const password = String(req.body?.password || "");
@@ -1268,7 +1270,7 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
     if (email && !validEmailList(email)) return res.status(400).json({ error: "Enter a valid email address." });
     if (FIREBASE_AUTH_ENABLED) {
       if (!firebaseAdminAuth) throw Object.assign(new Error("Firebase Admin SDK is not configured."), { status: 503 });
-      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!email) {
         return res.status(400).json({ error: "A single valid email address is required for Firebase accounts." });
       }
       const duplicateEmail = await client.query(
@@ -1316,6 +1318,9 @@ app.post("/api/admin/users", requireAuth, requireOwner, async (req, res, next) =
     if (firebaseUid && firebaseAdminAuth) {
       await firebaseAdminAuth.deleteUser(firebaseUid).catch(() => {});
     }
+    if (e.code === "auth/email-already-exists") return res.status(409).json({ error: "That email is already linked to another Firebase account." });
+    if (e.code === "auth/invalid-email") return res.status(400).json({ error: "Enter one valid email address for this Firebase account." });
+    if (e.code === "auth/invalid-password" || e.code === "auth/password-does-not-meet-requirements") return res.status(400).json({ error: "Firebase requires a password with at least 6 characters." });
     if (e.code === "23505") return res.status(409).json({ error: "That username or email is already in use." });
     if (e.code === "23503") return res.status(400).json({ error: "One of the selected businesses does not exist." });
     next(e);
@@ -1332,15 +1337,19 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     const existing = await client.query("SELECT id,username,display_name,email,active,role FROM users WHERE id=$1", [req.params.id]);
     if (!existing.rowCount) { await client.query("ROLLBACK"); transactionOpen = false; return res.status(404).json({ error: "User not found." }); }
     if (existing.rows[0].role !== "member") { await client.query("ROLLBACK"); transactionOpen = false; return res.status(403).json({ error: "The workspace owner account cannot be edited here." }); }
+    const emailProvided = req.body?.email !== undefined;
+    const emailInput = String(req.body?.email || "").trim();
+    const nextEmail = emailProvided
+      ? (FIREBASE_AUTH_ENABLED ? normalizeFirebaseEmail(emailInput) : (emailInput || null))
+      : null;
     if (FIREBASE_AUTH_ENABLED && !firebaseAdminAuth) throw Object.assign(new Error("Firebase Admin SDK is not configured."), { status: 503 });
     if (FIREBASE_AUTH_ENABLED && req.body?.password) {
       throw Object.assign(new Error("Use the password-reset email from the login page to change a Firebase password."), { status: 400 });
     }
-    if (FIREBASE_AUTH_ENABLED && req.body?.email !== undefined) {
-      const nextEmail = String(req.body.email || "").trim();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(nextEmail)) {
-        throw Object.assign(new Error("Enter one valid email address for this Firebase account."), { status: 400 });
-      }
+    if (FIREBASE_AUTH_ENABLED && emailProvided && !nextEmail) {
+      throw Object.assign(new Error("Enter one valid email address for this Firebase account."), { status: 400 });
+    }
+    if (FIREBASE_AUTH_ENABLED && emailProvided) {
       const duplicateEmail = await client.query(
         "SELECT 1 FROM public.users WHERE id<>$1 AND lower(email)=lower($2) LIMIT 1",
         [req.params.id,nextEmail]
@@ -1359,8 +1368,8 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
          WHERE id=$1`,
         [req.params.id,
           req.body.display_name === undefined ? null : String(req.body.display_name).trim(),
-          req.body.email !== undefined,
-          String(req.body.email || "").trim() || null,
+          emailProvided,
+          nextEmail,
           typeof req.body.active === "boolean" ? req.body.active : null,
           req.body.whatsapp_number !== undefined,
           normalizeWhatsAppNumber(req.body.whatsapp_number),
@@ -1391,7 +1400,7 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
       const firebaseUpdates = {};
       if (req.body?.display_name !== undefined) firebaseUpdates.displayName = String(req.body.display_name || "").trim();
       if (req.body?.email !== undefined) {
-        firebaseUpdates.email = String(req.body.email || "").trim();
+        firebaseUpdates.email = nextEmail;
         firebaseUpdates.emailVerified = false;
       }
       if (typeof req.body?.active === "boolean") firebaseUpdates.disabled = !req.body.active;
@@ -1411,6 +1420,7 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     if(firebaseUserChanged&&firebaseUserBefore&&firebaseAdminAuth){
       await firebaseAdminAuth.updateUser(req.params.id,{
         email:firebaseUserBefore.email,
+        emailVerified:firebaseUserBefore.emailVerified,
         displayName:firebaseUserBefore.displayName,
         disabled:firebaseUserBefore.disabled
       }).catch(rollbackError=>{
@@ -1420,6 +1430,7 @@ app.patch("/api/admin/users/:id", requireAuth, requireOwner, async (req, res, ne
     if(e.code==="23503")return res.status(400).json({error:"One of the selected businesses does not exist."});
     if(e.code==="23505")return res.status(409).json({error:"That username or email is already in use."});
     if(e.code==="auth/email-already-exists")return res.status(409).json({error:"That email is already linked to another Firebase account."});
+    if(e.code==="auth/invalid-email")return res.status(400).json({error:"Enter one valid email address for this Firebase account."});
     if(e.code==="auth/invalid-password"||e.code==="auth/password-does-not-meet-requirements")return res.status(400).json({error:"Firebase requires a password with at least 6 characters."});
     next(e);
   } finally { client.release(); }
