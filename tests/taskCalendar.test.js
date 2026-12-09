@@ -139,3 +139,19 @@ test("selecting a shared category name filters all matching category IDs without
   }, "2026-12-09");
   assert.deepEqual(visible.map(task => task.id), ["a1", "a2"]);
 });
+
+test("overdue dates expose Delayed instead of To do or In progress", () => {
+  const counts = getCalendarDayStatusCounts([
+    { id: "late-todo", deadline: "2026-12-01", status: "todo" },
+    { id: "late-progress", deadline: "2026-12-01", status: "in_progress" },
+    { id: "done", deadline: "2026-12-01", status: "done" },
+    { id: "future-todo", deadline: "2026-12-12", status: "todo" },
+    { id: "future-progress", deadline: "2026-12-12", status: "in_progress" }
+  ], "2026-12-09");
+  assert.deepEqual(counts["2026-12-01"], {
+    total: 3, todo: 0, inProgress: 0, done: 1, delayed: 2
+  });
+  assert.deepEqual(counts["2026-12-12"], {
+    total: 2, todo: 1, inProgress: 1, done: 0, delayed: 0
+  });
+});
