@@ -51,7 +51,7 @@ export function applyOverviewTaskFilters(tasks,filters,today) {
   return result;
 }
 
-/** Dashboard cards and progress are calculated from exactly the visible task set. */
+/** Dashboard summary counts use the date-scoped dataset and stay stable during status filtering. */
 export function getOverviewMetrics(tasks,today) {
   const completed=tasks.filter(task=>task.status==="done").length;
   const open=tasks.filter(task=>task.status==="todo");
