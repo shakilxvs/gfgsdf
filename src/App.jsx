@@ -1909,8 +1909,20 @@ function App() {
           <div className="overview-toolbar">
             <div className="overview-heading-progress">
               <h3>Overview</h3>
-              <div className="overview-inline-progress" role="progressbar" aria-label="Filtered task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overviewProgress.percent}>
-                <i style={{width:overviewProgress.percent+"%"}}/>
+              <div
+                className="overview-inline-progress"
+                role="progressbar"
+                aria-label="Filtered task progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={overviewProgress.percent}
+                aria-valuetext={`${overviewProgress.percent}% complete, ${overviewProgress.done} of ${overviewProgress.total} filtered tasks completed`}
+              >
+                <i aria-hidden="true" style={{width:overviewProgress.percent+"%"}}/>
+                <span
+                  className={`task-progress-percent ${overviewProgress.percent<28?"is-low":""}`}
+                  style={{"--progress-position":`${overviewProgress.percent}%`}}
+                >{overviewProgress.percent}%</span>
               </div>
               <span className="overview-progress-value">{overviewProgress.done}/{overviewProgress.total}</span>
             </div>
@@ -1951,8 +1963,20 @@ function App() {
           <div className="business-hero business-hero-compact">
             <div className="business-summary">
               <strong>{businessFiltered.length} tasks</strong>
-              <div className="business-inline-progress" role="progressbar" aria-label="Filtered business task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressFor(active,businessFiltered).percent}>
-                <i style={{width:progressFor(active,businessFiltered).percent+"%"}}/>
+              <div
+                className="business-inline-progress"
+                role="progressbar"
+                aria-label="Filtered business task progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progressFor(active,businessFiltered).percent}
+                aria-valuetext={`${progressFor(active,businessFiltered).percent}% complete, ${progressFor(active,businessFiltered).done} of ${progressFor(active,businessFiltered).total} filtered business tasks completed`}
+              >
+                <i aria-hidden="true" style={{width:progressFor(active,businessFiltered).percent+"%"}}/>
+                <span
+                  className={`task-progress-percent ${progressFor(active,businessFiltered).percent<28?"is-low":""}`}
+                  style={{"--progress-position":`${progressFor(active,businessFiltered).percent}%`}}
+                >{progressFor(active,businessFiltered).percent}%</span>
               </div>
               <span>{progressFor(active,businessFiltered).done}/{progressFor(active,businessFiltered).total}</span>
               {selectedBusiness.permission==="read"&&<small className="business-readonly-label">Read only</small>}
