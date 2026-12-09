@@ -4229,3 +4229,122 @@ select:not([multiple]):disabled {
   .metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .overview-heading-progress { flex-wrap: wrap; }
 }
+
+
+/* Filter-aware progress bars: show completion percentage and count together. */
+.overview-heading-progress {
+  gap: 12px;
+}
+.overview-inline-progress,
+.business-summary .business-inline-progress {
+  position: relative;
+  display: block;
+  height: 28px;
+  overflow: hidden;
+  isolation: isolate;
+  flex: 0 1 auto;
+  border: 1px solid #f0d9de;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff8f9 0%, #fceef1 100%);
+  box-shadow: inset 0 1px 2px rgba(92, 28, 42, .055);
+}
+.overview-inline-progress {
+  width: clamp(190px, 28vw, 360px);
+}
+.business-summary .business-inline-progress {
+  width: clamp(150px, 18vw, 240px);
+}
+.overview-inline-progress i,
+.business-summary .business-inline-progress i {
+  position: relative;
+  z-index: 0;
+  display: block;
+  min-width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c91432 0%, #e60023 100%);
+  box-shadow: 0 1px 2px rgba(230, 0, 35, .16);
+  transition: width .28s ease;
+}
+.task-progress-percent {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: clamp(32px, var(--progress-position), calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font: 750 11px/1 Manrope, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .1px;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 1px rgba(80, 0, 14, .14);
+}
+.task-progress-percent.is-low {
+  left: 7px;
+  transform: translateY(-50%);
+  padding: 3px 6px;
+  border: 1px solid rgba(230, 0, 35, .12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .94);
+  color: #b51d38;
+  text-shadow: none;
+}
+.overview-progress-value,
+.business-summary > span {
+  color: #555d57;
+  font-size: 11px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .overview-inline-progress {
+    width: clamp(170px, 25vw, 260px);
+  }
+  .business-summary .business-inline-progress {
+    width: clamp(135px, 20vw, 210px);
+  }
+}
+@media (max-width: 650px) {
+  .overview-toolbar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .overview-heading-progress {
+    width: 100%;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+  .overview-inline-progress {
+    width: auto;
+    min-width: 100px;
+    flex: 1 1 100px;
+    height: 26px;
+  }
+  .overview-progress-value {
+    font-size: 10px;
+  }
+  .business-summary .business-inline-progress {
+    width: clamp(120px, 24vw, 180px);
+    height: 26px;
+  }
+}
+@media (max-width: 420px) {
+  .overview-heading-progress {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: initial;
+  }
+  .overview-inline-progress {
+    width: 100%;
+    min-width: 0;
+  }
+  .business-summary {
+    flex-wrap: wrap;
+  }
+  .business-summary .business-inline-progress {
+    width: min(100%, 170px);
+  }
+}
