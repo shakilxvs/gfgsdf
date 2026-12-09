@@ -1918,13 +1918,15 @@ function App() {
                 aria-valuenow={overviewProgress.percent}
                 aria-valuetext={`${overviewProgress.percent}% complete, ${overviewProgress.done} of ${overviewProgress.total} filtered tasks completed`}
               >
-                <i aria-hidden="true" style={{width:overviewProgress.percent+"%"}}/>
-                <span
-                  className={`task-progress-percent ${overviewProgress.percent<28?"is-low":""}`}
-                  style={{"--progress-position":`${overviewProgress.percent}%`}}
-                >{overviewProgress.percent}%</span>
+                <span className="task-progress-track">
+                  <i aria-hidden="true" style={{width:overviewProgress.percent+"%"}}/>
+                  <span
+                    className={`task-progress-percent ${overviewProgress.percent<28?"is-low":""}`}
+                    style={{"--progress-position":`${overviewProgress.percent}%`}}
+                  >{overviewProgress.percent}%</span>
+                  <span className="task-progress-count">{overviewProgress.done}/{overviewProgress.total}</span>
+                </span>
               </div>
-              <span className="overview-progress-value">{overviewProgress.done}/{overviewProgress.total}</span>
             </div>
             <div className="range-control"><CalendarRange size={15}/><select value={range} onChange={e=>setRange(e.target.value)}><option value="today">Today</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option><option value="month">This month</option><option value="all">All time</option><option value="custom">Custom range</option></select></div>
           </div>
@@ -1972,13 +1974,15 @@ function App() {
                 aria-valuenow={progressFor(active,businessFiltered).percent}
                 aria-valuetext={`${progressFor(active,businessFiltered).percent}% complete, ${progressFor(active,businessFiltered).done} of ${progressFor(active,businessFiltered).total} filtered business tasks completed`}
               >
-                <i aria-hidden="true" style={{width:progressFor(active,businessFiltered).percent+"%"}}/>
-                <span
-                  className={`task-progress-percent ${progressFor(active,businessFiltered).percent<28?"is-low":""}`}
-                  style={{"--progress-position":`${progressFor(active,businessFiltered).percent}%`}}
-                >{progressFor(active,businessFiltered).percent}%</span>
+                <span className="task-progress-track">
+                  <i aria-hidden="true" style={{width:progressFor(active,businessFiltered).percent+"%"}}/>
+                  <span
+                    className={`task-progress-percent ${progressFor(active,businessFiltered).percent<28?"is-low":""}`}
+                    style={{"--progress-position":`${progressFor(active,businessFiltered).percent}%`}}
+                  >{progressFor(active,businessFiltered).percent}%</span>
+                  <span className="task-progress-count">{progressFor(active,businessFiltered).done}/{progressFor(active,businessFiltered).total}</span>
+                </span>
               </div>
-              <span>{progressFor(active,businessFiltered).done}/{progressFor(active,businessFiltered).total}</span>
               {selectedBusiness.permission==="read"&&<small className="business-readonly-label">Read only</small>}
             </div>
             <div className="business-actions">
