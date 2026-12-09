@@ -667,7 +667,7 @@ function BusinessMark({business}) {
   useEffect(()=>setFailedUrls([]),[business?.id,business?.website_url]);
   const faviconUrl=faviconUrls.find(url=>!failedUrls.includes(url));
   if(!faviconUrl){
-    return <span className="business-bullet">{String(business?.name||"?").slice(0,1).toUpperCase()}</span>;
+    return <span className="business-bullet business-bullet-fallback" aria-label={`${business?.name||"Business"} icon`}><Building2 size={14}/></span>;
   }
   return <span className="business-bullet business-bullet-logo">
     <img src={faviconUrl} alt="" loading="eager" decoding="async" referrerPolicy="no-referrer"
@@ -1450,6 +1450,7 @@ function App() {
   const [categories,setCategories]=useState([]);
   const [tasks,setTasks]=useState([]);
   const [sessionUser,setSessionUser]=useState(null);
+  const [profilePhotoUrl,setProfilePhotoUrl]=useState("");
   const [users,setUsers]=useState([]);
   const [emailConfigured,setEmailConfigured]=useState(false);
   const [firebaseAuthEnabled,setFirebaseAuthEnabled]=useState(false);
@@ -1493,6 +1494,11 @@ function App() {
   const [businessDropTargetId,setBusinessDropTargetId]=useState("");
   const [mobileNav,setMobileNav]=useState(false);
   const today=todayDhaka();
+
+  useEffect(()=>{
+    const unsubscribe=firebaseAuth.onAuthStateChanged(user=>setProfilePhotoUrl(user?.photoURL||""));
+    return unsubscribe;
+  },[]);
 
   async function refresh() {
     setLoading(true);
@@ -1756,8 +1762,8 @@ function App() {
     [overviewFilteredTasks,overviewFilters.sort,today]
   );
   const overviewMetrics=useMemo(
-    ()=>getOverviewMetrics(overviewFilteredTasks,today),
-    [overviewFilteredTasks,today]
+    ()=>getOverviewMetrics(overviewTasks,today),
+    [overviewTasks,today]
   );
   const recentTasks=[...tasks].sort((a,b)=>(b.updated_at||"").localeCompare(a.updated_at||"")).slice(0,7);
 
@@ -1777,6 +1783,7 @@ function App() {
   },[tasks,active,filters,today]);
 
   function toggleQuickFilter(status){setFilters(current=>({...current,status:current.status===status?"":status}));}
+  function toggleOverviewQuickFilter(status){setOverviewFilters(current=>({...current,status:current.status===status?"all":status}));}
   function clearFilters(){setFilters({category:"",status:"",priority:"",deadlineState:"",dueFrom:"",dueTo:"",createdFrom:"",createdTo:"",sort:"deadline"});}
   function clearOverviewFilters(){setOverviewFilters({status:"all",priority:"all",sort:"deadline"});}
   const overviewFilterCount=(overviewFilters.status!=="all"?1:0)+(overviewFilters.priority!=="all"?1:0);
@@ -1848,7 +1855,11 @@ function App() {
         {isOwner&&<button className="sidebar-link sidebar-admin-link" title="Settings" onClick={()=>setSettingsOpen(true)}><Settings2 size={17}/><span>Settings</span></button>}
         <div className="sidebar-account-row">
           <button type="button" className="owner-row owner-row-button" onClick={openAccount} title="My account">
-            <div className="owner-avatar">{(sessionUser?.displayName||"X").slice(0,1).toUpperCase()}</div>
+            <div className="owner-avatar">
+              {profilePhotoUrl
+                ? <img src={profilePhotoUrl} alt="" referrerPolicy="no-referrer" onError={()=>setProfilePhotoUrl("")}/>
+                : <CircleUserRound size={18}/>}
+            </div>
             <div><strong>{sessionUser?.displayName||"User"}</strong><small>{isOwner?"Workspace owner":"Team member"}</small></div>
           </button>
           <button type="button" className="sidebar-logout-icon" title="Sign out" aria-label="Sign out" onClick={logout}><LogOut size={17}/></button>
@@ -1889,19 +1900,22 @@ function App() {
           {searchResults.length?<div className={listMode?"task-list-mode":"task-masonry"}>{searchResults.map(t=>taskCard(t,true))}</div>:<EmptyState title="No matches found" description="Try another keyword or search for a business, category or task detail."/>}
         </section> : active==="overview" ? <section className="page-section">
           <div className="overview-toolbar">
-            <div><h3>Overview</h3></div>
+            <div className="overview-heading-progress">
+              <h3>Overview</h3>
+              <div className="overview-inline-progress" role="progressbar" aria-label="Overall task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overviewMetrics.progress}>
+                <i style={{width:overviewMetrics.progress+"%"}}/>
+              </div>
+              <span className="overview-progress-value">{overviewMetrics.progress}%</span>
+            </div>
             <div className="range-control"><CalendarRange size={15}/><select value={range} onChange={e=>setRange(e.target.value)}><option value="today">Today</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option><option value="month">This month</option><option value="all">All time</option><option value="custom">Custom range</option></select></div>
           </div>
           {range==="custom"&&<div className="custom-range"><label>From <input type="date" value={customFrom} onChange={e=>setCustomFrom(e.target.value)}/></label><label>To <input type="date" min={customFrom} value={customTo} onChange={e=>setCustomTo(e.target.value)}/></label></div>}
-          <div className="metric-grid">
-            <Metric icon={<Layers3 size={17}/>} label="Open" value={overviewMetrics.open} tone="sage"/>
-            <Metric icon={<CheckCheck size={17}/>} label="Completed" value={overviewMetrics.completed} tone="lavender"/>
-            <Metric icon={<AlarmClock size={17}/>} label="Urgent" value={overviewMetrics.urgent} tone="amber"/>
-            <Metric icon={<CircleAlert size={17}/>} label="Delayed" value={overviewMetrics.delayed} tone="coral"/>
-          </div>
-          <div className="progress-panel">
-            <div className="progress-heading"><strong>Overall progress</strong><span>{overviewMetrics.progress}% · {overviewMetrics.completed}/{overviewMetrics.total} completed</span></div>
-            <div className="progress-track"><i style={{width:overviewMetrics.progress+"%"}}/></div>
+          <div className="metric-grid" role="group" aria-label="Overview quick filters">
+            <Metric icon={<Layers3 size={16}/>} label="Open" value={overviewMetrics.open} tone="sage" active={overviewFilters.status==="open"} onClick={()=>toggleOverviewQuickFilter("open")}/>
+            <Metric icon={<CircleDot size={16}/>} label="In progress" value={overviewMetrics.inProgress} tone="lavender" active={overviewFilters.status==="in_progress"} onClick={()=>toggleOverviewQuickFilter("in_progress")}/>
+            <Metric icon={<AlarmClock size={16}/>} label="Urgent" value={overviewMetrics.urgent} tone="amber" active={overviewFilters.status==="urgent"} onClick={()=>toggleOverviewQuickFilter("urgent")}/>
+            <Metric icon={<CircleAlert size={16}/>} label="Delayed" value={overviewMetrics.delayed} tone="coral" active={overviewFilters.status==="delayed"} onClick={()=>toggleOverviewQuickFilter("delayed")}/>
+            <Metric icon={<CheckCheck size={16}/>} label="Completed" value={overviewMetrics.completed} tone="sage" active={overviewFilters.status==="completed"} onClick={()=>toggleOverviewQuickFilter("completed")}/>
           </div>
           <div className="overview-task-heading">
             <strong>All tasks</strong><span>{overviewTasksSorted.length}</span>
@@ -1928,7 +1942,14 @@ function App() {
             <EmptyState title="No tasks yet" description="Add a task to see it here." action={<Button onClick={openNewTask}><Plus size={15}/> Add task</Button>}/>
           )}</section> : selectedBusiness ? <section className="page-section">
           <div className="business-hero business-hero-compact">
-            <div className="business-summary"><strong>{tasks.filter(t=>t.business_id===active).length} tasks</strong><span>{progressFor(active).percent}% complete {selectedBusiness.permission==="read"&&" · Read only"}</span></div>
+            <div className="business-summary">
+              <strong>{tasks.filter(t=>t.business_id===active).length} tasks</strong>
+              <div className="business-inline-progress" role="progressbar" aria-label="Business task progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressFor(active).percent}>
+                <i style={{width:progressFor(active).percent+"%"}}/>
+              </div>
+              <span>{progressFor(active).percent}%</span>
+              {selectedBusiness.permission==="read"&&<small className="business-readonly-label">Read only</small>}
+            </div>
             <div className="business-actions">
               <div className="view-toggle"><button className={listMode?"selected":""} onClick={()=>setListMode(true)} aria-label="List view"><List size={16}/></button><button className={!listMode?"selected":""} onClick={()=>setListMode(false)} aria-label="Card view"><Grid2X2 size={16}/></button></div>
               {activeCanWrite&&<button type="button" className={`filter-trigger ${activeFilterCount?"filter-active":""}`} onClick={()=>setFiltersOpen(v=>!v)}><SlidersHorizontal size={16}/><span>Filters</span>{activeFilterCount>0&&<b>{activeFilterCount}</b>}</button>}
@@ -1936,7 +1957,6 @@ function App() {
               {activeCanWrite&&<Button onClick={openNewTask}><Plus size={16}/> Add task</Button>}
             </div>
           </div>
-          <div className="progress-panel business-progress-panel"><div className="progress-heading"><strong>Progress</strong><span>{progressFor(active).percent}% · {progressFor(active).done}/{progressFor(active).total} completed</span></div><div className="progress-track"><i style={{width:progressFor(active).percent+"%"}}/></div></div>
           <div className="business-stats" role="group" aria-label="Quick task filters">
             <MiniStat label="Open" value={tasks.filter(t=>t.business_id===active&&t.status==="todo").length} active={filters.status==="todo"} onClick={()=>toggleQuickFilter("todo")}/>
             <MiniStat label="In progress" value={tasks.filter(t=>t.business_id===active&&t.status==="in_progress").length} active={filters.status==="in_progress"} onClick={()=>toggleQuickFilter("in_progress")}/>
@@ -1978,8 +1998,11 @@ function App() {
   </div>;
 }
 
-function Metric({icon,label,value,tone,helper}) {
-  return <div className={`metric-card metric-${tone}`}><div className="metric-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><small>{helper}</small></div>;
+function Metric({icon,label,value,tone,active=false,onClick}) {
+  return <button type="button" className={`metric-card metric-${tone} ${active?"is-active":""}`} onClick={onClick} aria-pressed={active} title={active?`Clear ${label} filter`:`Show ${label} tasks`}>
+    <span className="metric-top"><span>{label}</span><i>{icon}</i></span>
+    <strong>{value}</strong>
+  </button>;
 }
 function MiniStat({label,value,active=false,onClick}){return <button type="button" className={`mini-stat ${active?"is-active":""}`} onClick={onClick} aria-pressed={active} title={active?`Clear ${label} quick filter`:`Show ${label} tasks`}><span>{label}</span><strong>{value}</strong></button>;}
 function CompactTask({task,business,onClick,today}){
