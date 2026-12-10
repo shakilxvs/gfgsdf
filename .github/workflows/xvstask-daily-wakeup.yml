@@ -1,0 +1,39 @@
+name: XVSTASK daily wake-up
+
+# The XVSTASK web app runs on Render's free plan, which sleeps when nobody
+# uses it. Its own timer sends the owner's deadline reminder emails and the
+# "Task delayed" notices, but only while it is awake.
+#
+# This job opens the public health page four times a day (every 6 hours) so
+# those checks run even on days nobody opens XVSTASK. Each run takes a few
+# seconds and needs no secrets. It does not keep the app awake: Render puts
+# it back to sleep about 15 minutes later.
+#
+# Every 6 hours means at least two runs land after 09:00 local time each day
+# in any time zone. The reminders wait until 09:00 in the owner's time zone.
+
+on:
+  schedule:
+    - cron: "17 1,7,13,19 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: xvstask-daily-wakeup
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake XVSTASK
+        run: |
+          status=$(curl --silent --show-error --output /dev/null \
+            --write-out "%{http_code}" \
+            --retry 4 --retry-delay 20 --retry-all-errors \
+            --max-time 90 \
+            https://task.shakilxvs.com/api/health)
+          echo "XVSTASK health check returned HTTP ${status}"
+          test "${status}" = "200"

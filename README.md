@@ -19,7 +19,8 @@ A simple, centralized task manager for organizing personal work and managing tas
 - **Authentication:** Firebase
 - **Media Storage:** Cloudinary
 - **Email Notifications:** Resend
-- **WhatsApp Notifications:** Baileys-based worker running through GitHub Actions
+- **WhatsApp Notifications:** Baileys-based worker. Paused since 2026-12-10: its GitHub Actions workflows are disabled, so WhatsApp messages are not sent.
+- **Scheduled checks:** `.github/workflows/xvstask-daily-wakeup.yml` wakes the app every 6 hours so the deadline reminder emails and "Task delayed" notices still go out
 - **Hosting:** Render
 
 ## Infrastructure
