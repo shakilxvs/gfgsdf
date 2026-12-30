@@ -11,8 +11,8 @@ import {
   Terminal, PanelTop, Blocks, Bug, ClipboardCheck, Plug, Workflow, SearchCheck, FileText,
   NotebookPen, Instagram, ChartNoAxesCombined, ChartLine, ListChecks, PackageSearch,
   Truck, Boxes, Warehouse, ShoppingBasket, Headset, Microscope, Shapes, BadgePercent,
-  Settings2, ShieldCheck, Users, UserPlus, Building2, CalendarClock, CircleUserRound,
-  Send, MessageCircle, UserRound, LockKeyhole, MailCheck, BellRing, Paperclip, Download,
+  Settings2, Users, UserPlus, Building2, CalendarClock, CircleUserRound,
+  Send, UserRound, LockKeyhole, MailCheck, BellRing, Paperclip, Download,
   LoaderCircle
 } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -738,20 +738,18 @@ function UserManager({users,businesses,onClose,onSave,onDelete,onToggle,firebase
   const [username,setUsername]=useState("");
   const [displayName,setDisplayName]=useState("");
   const [email,setEmail]=useState("");
-  const [whatsappNumber,setWhatsappNumber]=useState("");
-  const [whatsappEnabled,setWhatsappEnabled]=useState(false);
   const [password,setPassword]=useState("");
   const [assignments,setAssignments]=useState({});
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  function reset(){setEditing(null);setUsername("");setDisplayName("");setEmail("");setWhatsappNumber("");setWhatsappEnabled(false);setPassword("");setAssignments({});setError("");}
+  function reset(){setEditing(null);setUsername("");setDisplayName("");setEmail("");setPassword("");setAssignments({});setError("");}
   function edit(u){
-    setEditing(u);setUsername(u.username);setDisplayName(u.display_name);setEmail(u.email||"");setWhatsappNumber(u.whatsapp_number||"");setWhatsappEnabled(u.whatsapp_notifications_enabled!==false);setPassword("");
+    setEditing(u);setUsername(u.username);setDisplayName(u.display_name);setEmail(u.email||"");setPassword("");
     const mapped={};for(const a of (u.assignments||[]))mapped[a.business_id]=a.permission;setAssignments(mapped);setError("");
   }
   async function submit(e){
     e.preventDefault();setBusy(true);setError("");
-    const data={username,display_name:displayName,email,whatsapp_number:whatsappNumber,whatsapp_notifications_enabled:whatsappEnabled,password,assignments:Object.entries(assignments).filter(([,p])=>p).map(([business_id,permission])=>({business_id,permission}))};
+    const data={username,display_name:displayName,email,password,assignments:Object.entries(assignments).filter(([,p])=>p).map(([business_id,permission])=>({business_id,permission}))};
     if(editing)delete data.username;
     if(!password)delete data.password;
     try{await onSave(editing?.id||null,data);reset();}catch(err){setError(err.message);}finally{setBusy(false);}
@@ -761,7 +759,7 @@ function UserManager({users,businesses,onClose,onSave,onDelete,onToggle,firebase
   return <Modal title="Team access" subtitle="Create accounts and choose which businesses each person can access." onClose={onClose} wide>
     <div className="users-list">{users.map(u=><div className="user-manager-row" key={u.id}>
       <span className="user-avatar"><UserRound size={16}/></span>
-      <span className="user-manager-details"><strong>{u.display_name||u.username}</strong><small>@{u.username} · {(u.assignments||[]).length} businesses · {u.whatsapp_number||"No WhatsApp number"}</small></span>
+      <span className="user-manager-details"><strong>{u.display_name||u.username}</strong><small>@{u.username} · {(u.assignments||[]).length} businesses</small></span>
       <span className={`user-active-state ${u.active?"active":"inactive"}`}>{u.active?"Active":"Disabled"}</span>
       <button className="mini-action" onClick={()=>edit(u)}><Pencil size={14}/> Edit</button>
       <button className="mini-action" onClick={()=>onToggle(u)}>{u.active?"Disable":"Enable"}</button>
@@ -773,12 +771,9 @@ function UserManager({users,businesses,onClose,onSave,onDelete,onToggle,firebase
         <label className="field"><span>Username</span><input value={username} onChange={e=>setUsername(e.target.value)} disabled={Boolean(editing)} minLength={3} maxLength={40} required/></label>
         <label className="field"><span>Display name</span><input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} required/></label>
         <label className="field"><span>Email address</span><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label>
-        <label className="field"><span>WhatsApp number</span><input type="tel" inputMode="tel" value={whatsappNumber} onChange={e=>setWhatsappNumber(e.target.value)} placeholder="+8801XXXXXXXXX"/></label>
         {(!firebaseAuthEnabled||!editing)&&<label className="field"><span>{editing?"New password (minimum 6 characters, leave blank to keep current)":"Password (minimum 6 characters)"}</span><input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={6} required={!editing} autoComplete="new-password"/></label>}
         {firebaseAuthEnabled&&editing&&<p className="form-hint">Passwords are managed by Firebase. The member can use Forgot password on the login page to create a new password.</p>}
       </div>
-      <label className="inline-check"><input type="checkbox" checked={whatsappEnabled} onChange={e=>setWhatsappEnabled(e.target.checked)}/> Member has opted in to WhatsApp notifications</label>
-      <p className="form-hint">Use international format with country code, for example +8801XXXXXXXXX. Only enable notifications when the member has agreed to receive them.</p>
       <div className="assignment-heading">Business access</div>
       <div className="assignment-list">{assignableBusinesses.map(b=><div className="assignment-row" key={b.id}>
         <label><input type="checkbox" checked={Boolean(assignments[b.id])} onChange={e=>setPermission(b.id,e.target.checked?"read":null)}/><span>{b.name}</span></label>
@@ -791,15 +786,8 @@ function UserManager({users,businesses,onClose,onSave,onDelete,onToggle,firebase
   </Modal>;
 }
 
-function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,onOpenTeamAccess}) {
-  const [status,setStatus]=useState({status:"disconnected",connected:false,qr_data_url:""});
-  const [loading,setLoading]=useState(true);
-  const [busy,setBusy]=useState(false);
+function WorkspaceSettings({onClose,notify,emailConfigured,onOpenTeamAccess}) {
   const [error,setError]=useState("");
-  const [sentMessages,setSentMessages]=useState([]);
-  const [sentMessagesLoading,setSentMessagesLoading]=useState(true);
-  const [sentMessagesError,setSentMessagesError]=useState("");
-  const [selectedSentMessage,setSelectedSentMessage]=useState(null);
   const [timezone,setTimezone]=useState("America/New_York");
   const [clockNow,setClockNow]=useState(()=>new Date());
   const [timezoneSaving,setTimezoneSaving]=useState(false);
@@ -817,40 +805,6 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
       return searchable.includes(query);
     });
   },[timezoneSearch]);
-  useEffect(()=>{
-    let active=true;
-    const refresh=()=>{
-      api("/api/admin/whatsapp/status").then(result=>{
-        if(active){setStatus(result);setError("");}
-      }).catch(err=>{if(active)setError(err.message);}).finally(()=>{if(active)setLoading(false);});
-    };
-    refresh();
-    const timer=setInterval(refresh,5000);
-    return ()=>{active=false;clearInterval(timer);};
-  },[]);
-  async function loadSentMessages(){
-    setSentMessagesLoading(true);
-    setSentMessagesError("");
-    try{
-      const result=await api("/api/admin/whatsapp/logs?status=sent&limit=10");
-      setSentMessages(Array.isArray(result.logs)?result.logs:[]);
-    }catch(err){
-      setSentMessagesError(err.message);
-    }finally{
-      setSentMessagesLoading(false);
-    }
-  }
-  useEffect(()=>{
-    let active=true;
-    api("/api/admin/whatsapp/logs?status=sent&limit=10").then(result=>{
-      if(active)setSentMessages(Array.isArray(result.logs)?result.logs:[]);
-    }).catch(err=>{
-      if(active)setSentMessagesError(err.message);
-    }).finally(()=>{
-      if(active)setSentMessagesLoading(false);
-    });
-    return ()=>{active=false;};
-  },[]);
   useEffect(()=>{
     let active=true;
     api("/api/account").then(result=>{
@@ -921,37 +875,6 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
       setError(err.message);
     }finally{setTimezoneSaving(false);}
   }
-  async function test(){
-    setBusy(true);setError("");
-    try{
-      const result=await api("/api/admin/whatsapp/test",{method:"POST"});
-      notify(result.message||"Test message queued.");
-    }catch(err){setError(err.message);}
-    finally{setBusy(false);}
-  }
-  async function reconnect(){
-    const confirmed=await requestConfirmation({
-      heading:"Reconnect WhatsApp?",
-      title:"Clear the saved WhatsApp login",
-      message:"XVSTASK will disconnect the current linked device. You will need to start the GitHub worker again and scan a fresh QR code.",
-      detail:"Your tasks, businesses and notification queue will remain untouched.",
-      confirmLabel:"Clear login",
-      tone:"warning"
-    });
-    if(!confirmed)return;
-    setBusy(true);setError("");
-    try{
-      const result=await api("/api/admin/whatsapp/reconnect",{method:"POST"});
-      setStatus(result);
-      notify(result.message||"WhatsApp login cleared. Start the worker to generate a new QR code.");
-    }catch(err){setError(err.message);}
-    finally{setBusy(false);}
-  }
-  const connected=status.status==="connected";
-  const pairing=status.status==="qr"&&Boolean(status.qr_data_url);
-  const reconnectRequired=Boolean(status.reconnect_required);
-  const reconnectReady=Boolean(status.reconnect_ready);
-  const paused=Boolean(status.last_error)&&!reconnectReady;
   const dateLabel=new Intl.DateTimeFormat("en-US",{timeZone:timezone,weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(clockNow);
   const timeLabel=new Intl.DateTimeFormat("en-US",{timeZone:timezone,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true}).format(clockNow);
   const timezoneName=TIME_ZONE_OPTIONS.find(item=>item.value===timezone)?.label||timezone;
@@ -1040,145 +963,34 @@ function WorkspaceSettings({onClose,notify,emailConfigured,requestConfirmation,o
         </div>
         <Button type="button" variant="secondary" onClick={onOpenTeamAccess}>Manage team <ChevronRight size={14}/></Button>
       </div>
-      <div className="settings-section-heading settings-section-heading-spaced"><strong>WhatsApp notifications</strong><span>Dedicated sender and cloud connection status.</span></div>
-      <div className="whatsapp-cloud-settings">
-      <div className={connected?"whatsapp-cloud-card connected":"whatsapp-cloud-card pending"}>
-        <div className="whatsapp-cloud-symbol"><MessageCircle size={21}/></div>
-        <div className="whatsapp-cloud-copy">
-          <strong>{connected?"WhatsApp sender connected":pairing?"Scan to connect WhatsApp":reconnectReady?"Ready for a new WhatsApp login":reconnectRequired?"WhatsApp login needs attention":paused?"Connection paused":"Cloud sender waiting"}</strong>
-          <span>{loading?"Checking cloud worker…":connected?("Connected "+(status.phone_number||"sender number")+". Messages are sent by the automatic cloud worker."):reconnectReady?(status.last_error||"The previous login was cleared. Start the worker workflow to generate a fresh QR code."):reconnectRequired?(status.last_error||"The linked-device session ended. Generate a fresh QR code to sign in again."):status.last_error||(pairing?"A QR code is ready to scan.":"The free cloud worker will display a QR code when its next run starts.")}</span>
-        </div>
-        <span className="provider-status">{connected?"Connected":pairing?"Pair device":reconnectReady?"Start worker":reconnectRequired?"Login needed":paused?"Paused":"Waiting"}</span>
-      </div>
-      {pairing&&<div className="whatsapp-cloud-qr">
-        <strong>Link your dedicated sender once</strong>
-        <p>Open WhatsApp on the sender phone, go to Linked devices, choose Link a device, then scan this QR code.</p>
-        <img src={status.qr_data_url} alt="WhatsApp device pairing QR code"/>
-        <small>The phone is only needed for pairing. It does not need to stay online after linking.</small>
-      </div>}
-      {reconnectReady&&<div className="whatsapp-cloud-steps whatsapp-reconnect-ready">
-        <strong>Your old linked-device session has been cleared</strong>
-        <p>Start the worker below. XVSTASK will display a fresh QR code here automatically. Keep the GitHub Actions run active while scanning it.</p>
-        <a href="https://github.com/shakilxvs/gfgsdf/actions/workflows/taskxvs-whatsapp-worker.yml" target="_blank" rel="noreferrer">Open XVSTASK WhatsApp worker workflow <ArrowUpRight size={13}/></a>
-      </div>}
-      <div className="whatsapp-cloud-steps whatsapp-delivery-schedule">
-        <strong>Automatic delivery schedule</strong>
-        <p>Each worker session runs for up to 5 hours 45 minutes and checks the message queue every 5 minutes while connected. About 5 minutes before a session ends, it automatically queues its replacement. A separate watchdog checks every 10 minutes and recovers failed or missed handoffs. The concurrency lock ensures only one WhatsApp session runs at a time. No manual restart is needed during normal operation.</p>
-        <p>GitHub may still delay runner starts, so a short handoff gap is possible. If WhatsApp logs the sender out or invalidates the linked device, automatic retries pause to avoid a reconnect loop and the sender must be relinked. This is not a guaranteed 24/7 connection.</p>
-      </div>
-      <div className="whatsapp-history-card">
-        <div className="whatsapp-history-heading">
-          <div>
-            <strong>Last 10 sent messages</strong>
-            <span>Most recent messages successfully sent by the WhatsApp worker.</span>
-          </div>
-          <button type="button" onClick={loadSentMessages} disabled={sentMessagesLoading}>
-            {sentMessagesLoading?"Loading…":"Refresh"}
-          </button>
-        </div>
-        {sentMessagesError
-          ? <p className="whatsapp-history-state is-error">{sentMessagesError}</p>
-          : sentMessagesLoading
-            ? <p className="whatsapp-history-state">Loading sent messages…</p>
-            : sentMessages.length===0
-              ? <p className="whatsapp-history-state">No sent messages found yet.</p>
-              : <div className="whatsapp-chat-list" aria-label="Last 10 sent WhatsApp messages">
-                  {sentMessages.map(message=>{
-                    const sentAt=message.sent_at||message.created_at;
-                    const sentDate=sentAt?new Date(sentAt):null;
-                    const hasValidDate=sentDate&&Number.isFinite(sentDate.getTime());
-                    const sentLabel=hasValidDate
-                      ? new Intl.DateTimeFormat("en-US",{timeZone:timezone,month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(sentDate)
-                      : "Sent";
-                    const recipientName=message.recipient_name||message.recipient_number||"WhatsApp contact";
-                    const eventLabel=String(message.event_type||"Notification").replaceAll("_"," ").replace(/^./,letter=>letter.toUpperCase());
-                    const preview=String(message.message_body||"Message preview unavailable.").replace(/\s+/g," ").trim();
-                    return <button
-                      className="whatsapp-chat-row"
-                      key={message.id}
-                      type="button"
-                      onClick={()=>setSelectedSentMessage(message)}
-                      aria-label={`Open sent message to ${recipientName}`}
-                    >
-                      <span className="whatsapp-chat-avatar"><UserRound size={19}/></span>
-                      <span className="whatsapp-chat-content">
-                        <span className="whatsapp-chat-topline">
-                          <strong>{recipientName}</strong>
-                          <time dateTime={sentAt||undefined}>{sentLabel}</time>
-                        </span>
-                        <span className="whatsapp-chat-preview">
-                          <span>{preview}</span>
-                          <CheckCheck size={14} aria-label="Sent"/>
-                        </span>
-                        <span className="whatsapp-chat-meta">{[message.business_name,eventLabel].filter(Boolean).join(" · ")||message.recipient_number}</span>
-                      </span>
-                    </button>;
-                  })}
-                </div>}
-      </div>
       {error&&<div className="form-error">{error}</div>}
-      <div className="modal-actions">
-        {connected&&<Button variant="secondary" onClick={test} disabled={busy}>{busy?"Queueing…":"Send test message"} <Send size={14}/></Button>}
-        {(reconnectRequired||(!connected&&!pairing&&!reconnectReady))&&<Button variant="secondary" onClick={reconnect} disabled={busy}>{busy?"Preparing…":"Reconnect WhatsApp"} <RotateCcw size={14}/></Button>}
-        <Button variant="ghost" onClick={()=>{setLoading(true);api("/api/admin/whatsapp/status").then(setStatus).catch(e=>setError(e.message)).finally(()=>setLoading(false));}}>Refresh status</Button>
-      </div>
-      <div className="whatsapp-cloud-warning"><ShieldCheck size={17}/><p>This connection uses an unofficial WhatsApp Web protocol, not Meta's official API. WhatsApp may restrict the sender account. Use only your dedicated sender number and send notifications only to people who have opted in. Avoid bulk or unsolicited messaging.</p></div>
-      </div>
     </div>
-          {selectedSentMessage&&(()=>{
-        const message=selectedSentMessage;
-        const sentAt=message.sent_at||message.created_at;
-        const sentDate=sentAt?new Date(sentAt):null;
-        const hasValidDate=sentDate&&Number.isFinite(sentDate.getTime());
-        const dateTimeLabel=hasValidDate
-          ? new Intl.DateTimeFormat("en-US",{timeZone:timezone,weekday:"short",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(sentDate)
-          : "Sent";
-        const eventLabel=String(message.event_type||"Notification").replaceAll("_"," ").replace(/^./,letter=>letter.toUpperCase());
-        return <Modal
-          title={message.recipient_name||message.recipient_number||"WhatsApp message"}
-          subtitle={[message.recipient_number,message.business_name,eventLabel].filter(Boolean).join(" · ")}
-          onClose={()=>setSelectedSentMessage(null)}
-        >
-          <div className="whatsapp-message-detail">
-            <div className="whatsapp-message-date"><span>{dateTimeLabel}</span></div>
-            <div className="whatsapp-message-bubble">
-              <p>{message.message_body||"Message body unavailable."}</p>
-              <span className="whatsapp-message-receipt">Sent <CheckCheck size={14}/></span>
-            </div>
-            <div className="whatsapp-message-detail-footer">
-              <ShieldCheck size={15}/>
-              <span>Sent successfully by the XVSTASK WhatsApp worker.</span>
-            </div>
-          </div>
-        </Modal>;
-      })()}
   </Modal>;
 }
 
 function AccountSettings({account,onClose,onSave}) {
   const isOwner=account?.role==="owner";
-  const [number,setNumber]=useState(account?.whatsapp_number||"");
-  const [enabled,setEnabled]=useState(Boolean(account?.whatsapp_notifications_enabled));
   const [activityEmail,setActivityEmail]=useState(account?.activity_email||"shakilxvs@gmail.com");
   const [activityEmailEnabled,setActivityEmailEnabled]=useState(account?.activity_email_enabled!==false);
   const [deadlineRemindersEnabled,setDeadlineRemindersEnabled]=useState(account?.deadline_reminders_enabled!==false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   async function submit(e){
-    e.preventDefault();setBusy(true);setError("");
-    const patch={whatsapp_number:number,whatsapp_notifications_enabled:enabled};
-    if(isOwner){
-      patch.activity_email=activityEmail.trim();
-      patch.activity_email_enabled=activityEmailEnabled;
-      patch.deadline_reminders_enabled=deadlineRemindersEnabled;
-    }
+    e.preventDefault();
+    if(!isOwner)return;
+    setBusy(true);setError("");
+    const patch={
+      activity_email:activityEmail.trim(),
+      activity_email_enabled:activityEmailEnabled,
+      deadline_reminders_enabled:deadlineRemindersEnabled
+    };
     try{
       await onSave(patch);
       onClose();
     }catch(err){setError(err.message);}
     finally{setBusy(false);}
   }
-  return <Modal title="My account" subtitle={isOwner?"Manage your owner email and notification preferences.":"Add your WhatsApp contact for XVSTASK notifications."} onClose={onClose}>
+  return <Modal title="My account" subtitle={isOwner?"Manage your owner email and notification preferences.":"Your XVSTASK sign-in details."} onClose={onClose}>
     <form className="profile-settings-form" onSubmit={submit}>
       <div className="profile-account-summary"><span className="profile-account-icon"><UserRound size={19}/></span><div><strong>{account?.display_name||account?.displayName||account?.username||"Account"}</strong><small>@{account?.username||"owner"} · {isOwner?"Workspace owner":"Team member"}</small></div></div>
       {isOwner&&<>
@@ -1190,15 +1002,9 @@ function AccountSettings({account,onClose,onSave}) {
           <label className="inline-check"><input type="checkbox" checked={deadlineRemindersEnabled} onChange={e=>setDeadlineRemindersEnabled(e.target.checked)}/> Send me private deadline reminders 7 days, 2 days and 1 day before a task is due</label>
           <p className="form-hint">Each reminder groups all open tasks due on that date across your businesses into one email.</p>
         </div>
-        <div className="profile-preference-divider"/>
       </>}
-      <div className="profile-preference-heading"><strong>WhatsApp notifications</strong><span>Your personal WhatsApp contact and opt-in.</span></div>
-      <label className="field"><span>WhatsApp contact number</span><input type="tel" inputMode="tel" autoComplete="tel" value={number} onChange={e=>setNumber(e.target.value)} placeholder="+8801XXXXXXXXX"/></label>
-      <p className="form-hint">Include your country code. Example: +8801XXXXXXXXX.</p>
-      <div className={account?.whatsapp_configured?"whatsapp-connection-state connected":"whatsapp-connection-state pending"}>{account?.whatsapp_configured?<><CircleCheck size={16}/><span>The XVSTASK cloud sender is connected. Notifications can be delivered while its scheduled worker session is online.</span></>:<><CircleAlert size={16}/><span>Your contact and opt-in will be saved now. Delivery starts after the owner pairs the dedicated sender with the XVSTASK cloud worker.</span></>}</div>
-      <label className="inline-check"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/> I agree to receive XVSTASK WhatsApp notifications on this number</label>
       {error&&<div className="form-error">{error}</div>}
-      <div className="modal-actions"><Button variant="ghost" type="button" onClick={onClose} disabled={busy}>Cancel</Button><Button disabled={busy}>{busy?"Saving…":isOwner?"Save preferences":"Save contact"}</Button></div>
+      <div className="modal-actions"><Button variant="ghost" type="button" onClick={onClose} disabled={busy}>{isOwner?"Cancel":"Close"}</Button>{isOwner&&<Button disabled={busy}>{busy?"Saving…":"Save preferences"}</Button>}</div>
     </form>
   </Modal>;
 }
@@ -2034,7 +1840,7 @@ function App() {
     {viewingTask&&<TaskDetails task={tasks.find(t=>t.id===viewingTask.id)||viewingTask} business={businesses.find(b=>b.id===viewingTask.business_id)} category={categories.find(c=>c.id===viewingTask.category_id)} today={today} canWrite={canWriteBusiness(viewingTask.business_id)} onClose={()=>setViewingTask(null)} onEdit={()=>{setEditingTask(tasks.find(t=>t.id===viewingTask.id)||viewingTask);setViewingTask(null);setModal("task");}} onComplete={()=>requestStatusChange(tasks.find(t=>t.id===viewingTask.id)||viewingTask,"done")}/>}
     {completingTask&&<CompleteTaskDialog task={completingTask} status={requestedStatus} note={completionNote} setNote={setCompletionNote} onCancel={()=>{setCompletingTask(null);setCompletionNote("");}} onConfirm={confirmCompletion} busy={completionBusy}/>}
     {activityOpen&&isOwner&&<ActivityFeed items={activityItems} onClose={()=>setActivityOpen(false)}/>}
-    {settingsOpen&&isOwner&&<WorkspaceSettings onClose={()=>setSettingsOpen(false)} notify={notify} emailConfigured={emailConfigured} requestConfirmation={requestConfirmation} onOpenTeamAccess={()=>{setSettingsOpen(false);setModal("users");}}/>}
+    {settingsOpen&&isOwner&&<WorkspaceSettings onClose={()=>setSettingsOpen(false)} notify={notify} emailConfigured={emailConfigured} onOpenTeamAccess={()=>{setSettingsOpen(false);setModal("users");}}/>}
     {accountOpen&&<AccountSettings account={accountDetails||sessionUser} onClose={()=>setAccountOpen(false)} onSave={saveAccount}/>}
     {calendarOpen&&<TaskCalendar tasks={tasks} businesses={businesses} categories={categories} today={today} onClose={()=>setCalendarOpen(false)} onViewTask={task=>{setCalendarOpen(false);setViewingTask(task);}}/>}
     {confirmDialog&&<ConfirmDialog config={confirmDialog} onCancel={()=>settleConfirmation(false)} onConfirm={()=>settleConfirmation(true)}/>}
